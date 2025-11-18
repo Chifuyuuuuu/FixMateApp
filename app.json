@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "FixMateApp",
+    "slug": "fixmateapp",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/log.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/logo.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffffff"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yourcompany.fixmate"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/logo.png",
+        "backgroundColor": "#77A7D6"
+      },
+      "package": "com.yourcompany.fixmate",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-asset"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "71b39f7f-307b-4e81-bcd7-5d86d2787beb"
+      }
+    },
+    "owner": "chifuyuuu201"
+  }
+}
