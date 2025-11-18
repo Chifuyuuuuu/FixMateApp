@@ -37,7 +37,7 @@ const WelcomeScreen = ({ navigation }) => {
           <Text style={styles.title}>FixMate</Text>
         </View>
         <Text style={styles.subtitle}>
-          "Your trusted repair partner,{'\n'}anytime, anywhere."
+          "Your trusted repair partner, anytime, anywhere."
         </Text>
       </View>
 
@@ -88,6 +88,12 @@ const WelcomeScreen = ({ navigation }) => {
           </TouchableOpacity>
         </View>
       </View>
+      <TouchableOpacity 
+      style={styles.adminLink}
+       onPress={() => navigation.navigate('AdminLogin')}
+      >
+      <Text style={styles.adminLinkText}>Admin Access</Text>
+      </TouchableOpacity>
     </View>
   );
 };
@@ -103,6 +109,16 @@ const createStyles = (width, height) =>
       ...StyleSheet.absoluteFillObject,
       backgroundColor: '#77A7D6',
     },
+    adminLink: {
+    marginTop: 10,
+     padding: 8,
+    },
+    adminLinkText: {
+    fontSize: 12,
+    color: '#666',
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+},
     header: {
       marginTop: verticalScale(40),
     },

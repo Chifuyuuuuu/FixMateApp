@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 
 const { width, height } = Dimensions.get('window');
 
@@ -69,40 +70,40 @@ const BookService = ({ route, navigation }) => {
 
   // Services data (keep your existing services arrays)
   const appliances = [
-    { id: '1', name: 'Washing Machine Repair', icon: '🧺' },
-    { id: '2', name: 'Refrigerator Repair', icon: '🍳' },
-    { id: '3', name: 'Air Conditioner Repair', icon: '❄️' },
-    { id: '4', name: 'Television Repair', icon: '📺' },
-    { id: '5', name: 'Microwave Repair', icon: '⚡' },
-    { id: '6', name: 'Water Heater Repair', icon: '🔥' },
-  ];
+  { id: '1', name: 'Washing Machine', icon: 'washing-machine' },
+  { id: '2', name: 'Refrigerator', icon: 'fridge-outline' }, // or 'fridge' for solid
+  { id: '3', name: 'Air Conditioner', icon: 'air-conditioner' },
+  { id: '4', name: 'Television', icon: 'television-classic' },
+  { id: '5', name: 'Microwave', icon: 'microwave' },
+  { id: '6', name: 'Water Heater', icon: 'water-boiler' },
+];
 
-  const vehicles = [
-    { id: '1', name: 'Car Repair', icon: '🚗' },
-    { id: '2', name: 'Motorcycle Repair', icon: '🏍️' },
-    { id: '3', name: 'Bicycle Repair', icon: '🚲' },
-    { id: '4', name: 'Car AC Repair', icon: '🌬️' },
-    { id: '5', name: 'Brake System Repair', icon: '🛑' },
-    { id: '6', name: 'Battery Replacement', icon: '🔋' },
-  ];
+const vehicles = [
+  { id: '1', name: 'Car Repair', icon: 'car-hatchback' }, // or 'car-sedan'
+  { id: '2', name: 'Motorcycle', icon: 'motorbike' },
+  { id: '3', name: 'Bicycle', icon: 'bicycle' },
+  { id: '4', name: 'Car AC Repair', icon: 'fan' }, // 'snowflake' is also good
+  { id: '5', name: 'Brake System', icon: 'car-brake-abs' },
+  { id: '6', name: 'Battery', icon: 'car-battery' },
+];
 
-  const building = [
-    { id: '1', name: 'Plumbing Services', icon: '🔧' },
-    { id: '2', name: 'Electrical Wiring', icon: '⚡' },
-    { id: '3', name: 'Carpentry Work', icon: '🪵' },
-    { id: '4', name: 'Painting Services', icon: '🎨' },
-    { id: '5', name: 'Roof Repair', icon: '🏠' },
-    { id: '6', name: 'Flooring Repair', icon: '🧱' },
-  ];
+const building = [
+  { id: '1', name: 'Plumbing', icon: 'pipe-wrench' },
+  { id: '2', name: 'Electrical', icon: 'lightning-bolt' }, // or 'power-plug'
+  { id: '3', name: 'Carpentry', icon: 'hammer' }, // or 'saw-blade'
+  { id: '4', name: 'Painting', icon: 'format-paint' },
+  { id: '5', name: 'Roofing', icon: 'home-roof' },
+  { id: '6', name: 'Flooring', icon: 'texture-box' }, // Represents tiles/floor
+];
 
-  const electronics = [
-    { id: '1', name: 'Smartphone Repair', icon: '📱' },
-    { id: '2', name: 'Laptop Repair', icon: '💻' },
-    { id: '3', name: 'Tablet Repair', icon: '📟' },
-    { id: '4', name: 'Computer Repair', icon: '🖥️' },
-    { id: '5', name: 'Printer Repair', icon: '🖨️' },
-    { id: '6', name: 'Camera Repair', icon: '📷' },
-  ];
+const electronics = [
+  { id: '1', name: 'Smartphone', icon: 'cellphone' },
+  { id: '2', name: 'Laptop', icon: 'laptop' },
+  { id: '3', name: 'Tablet', icon: 'tablet' },
+  { id: '4', name: 'Computer', icon: 'desktop-tower-monitor' },
+  { id: '5', name: 'Printer', icon: 'printer' },
+  { id: '6', name: 'Camera', icon: 'camera' },
+];
 
   const getServicesByCategory = () => {
     switch (selectedCategory) {
@@ -433,7 +434,7 @@ const BookService = ({ route, navigation }) => {
             style={styles.modalBackButton}
           >
             <Ionicons name="arrow-back" size={24} color="#007AFF" />
-            <Text style={styles.modalBackText}>Back to Services</Text>
+            <Text style={styles.modalBackText}>Back</Text>
           </TouchableOpacity>
           <Text style={styles.modalTitle}>Service Details</Text>
           <View style={styles.modalHeaderPlaceholder} />
@@ -441,7 +442,13 @@ const BookService = ({ route, navigation }) => {
 
         <ScrollView style={styles.modalContent}>
           <View style={styles.serviceHeader}>
-            <Text style={styles.serviceIcon}>{selectedService?.icon}</Text>
+            <View style={styles.modalIconContainer}>
+         <MaterialCommunityIcons 
+            name={selectedService?.icon} 
+            size={64} 
+           color="#3477ce" 
+          />
+           </View>
             <Text style={styles.serviceType}>{selectedService?.name}</Text>
             <Text style={styles.serviceCategory}>{selectedCategory}</Text>
           </View>
@@ -532,7 +539,13 @@ const BookService = ({ route, navigation }) => {
               style={styles.serviceItem}
               onPress={() => handleServiceSelect(item)}
             >
-              <Text style={styles.serviceIcon}>{item.icon}</Text>
+              <View style={styles.iconContainer}>
+          <MaterialCommunityIcons 
+          name={item.icon} 
+          size={45} 
+          color="#5f8ae6ff" 
+           />
+               </View>
               <Text style={styles.serviceName}>{item.name}</Text>
             </TouchableOpacity>
           )}
@@ -554,7 +567,12 @@ const BookService = ({ route, navigation }) => {
           <Text style={styles.backButtonText}>← Back to Services</Text>
         </TouchableOpacity>
         <View style={styles.serviceHeader}>
-          <Text style={styles.serviceIconHeader}>{selectedService.icon}</Text>
+          <MaterialCommunityIcons 
+        name={selectedService.icon} 
+        size={28} 
+        color="#051766" 
+        style={{ marginRight: 10 }} 
+      />
           <Text style={styles.selectionTitle}>{selectedService.name}</Text>
         </View>
         <Text style={styles.availableText}>Available Repair Persons</Text>

@@ -12,6 +12,8 @@ export const StorageKeys = {
 };
 
 export const StorageService = {
+  USER_DATA: 'userData',
+  IS_LOGGED_IN: 'isLoggedIn',
   // Save data
   async setItem(key, value) {
     try {
@@ -21,6 +23,8 @@ export const StorageService = {
       console.error(`Error saving ${key}:`, error);
       return false;
     }
+    
+    
   },
 
   // Get data

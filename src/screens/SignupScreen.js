@@ -18,20 +18,56 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-// Ensure this path is correct in your project
+
+// FIX 2: Make sure your utils/userStorage.js has "export const saveUserData = ..." 
+// If this import still fails, check that file path and export method.
 import { saveUserData } from '../utils/userStorage'; 
 
 const { width } = Dimensions.get('window');
 const MAX_CONTENT_WIDTH = 450;
 
-const SignupScreen = ({ navigation }) => {
+// --- FIX 1: CustomInput Moved OUTSIDE the main component ---
+// We pass 'onChangeText' as a prop now instead of accessing handleInputChange directly
+const CustomInput = ({ 
+  placeholder, 
+  value, 
+  onChangeText, // Changed from 'field' logic to direct callback
+  secure, 
+  showPass, 
+  togglePass, 
+  keyboard = 'default',
+  isEmail = false 
+}) => (
+  <View style={styles.inputWrapper}>
+    <TextInput
+      style={styles.input}
+      placeholder={placeholder}
+      value={value}
+      onChangeText={onChangeText} // Uses the prop
+      keyboardType={keyboard}
+      autoCapitalize={isEmail ? 'none' : 'sentences'}
+      secureTextEntry={secure && !showPass}
+      placeholderTextColor="#999"
+    />
+    {secure && (
+      <TouchableOpacity style={styles.inputIcon} onPress={togglePass}>
+        <Ionicons name={showPass ? 'eye' : 'eye-off'} size={22} color="#666" />
+      </TouchableOpacity>
+    )}
+  </View>
+);
+
+const SignupScreen = ({ navigation, route }) => {
+  // Get userType from navigation params with default value
+  const initialUserType = route.params?.userType || 'customer';
+  
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
     phone: '',
     password: '',
     confirmPassword: '',
-    userType: 'customer',
+    userType: initialUserType, // Set from navigation params
     expertise: [],
   });
 
@@ -41,7 +77,7 @@ const SignupScreen = ({ navigation }) => {
   const [showConfirm, setShowConfirm] = useState(false);
   
   // Animation ref
-  const slideAnim = useRef(new Animated.Value(0)).current;
+  const slideAnim = useRef(new Animated.Value(initialUserType === 'repairer' ? 1 : 0)).current;
 
   const toggleUserType = () => {
     const newType = formData.userType === 'customer' ? 'repairer' : 'customer';
@@ -107,7 +143,14 @@ const SignupScreen = ({ navigation }) => {
       
       console.log('Saving user data:', userData);
       
-      // Ensure saveUserData is imported correctly
+      // SAFEGUARD: Check if function exists before calling to prevent crash
+      if (typeof saveUserData !== 'function') {
+         console.error('saveUserData is not defined. Check imports.');
+         Alert.alert('Dev Error', 'saveUserData function is missing.');
+         setLoading(false);
+         return;
+      }
+
       const saved = await saveUserData(userData);
       
       if (saved) {
@@ -116,10 +159,13 @@ const SignupScreen = ({ navigation }) => {
             text: 'Get Started',
             onPress: () => {
               const routeName = userType === 'customer' ? 'CustomerApp' : 'RepairerApp';
-              navigation.reset({
-                index: 0,
-                routes: [{ name: routeName }],
-              });
+              // Ensure routes exist in your navigator
+              if(navigation) {
+                  navigation.reset({
+                    index: 0,
+                    routes: [{ name: routeName }],
+                  });
+              }
             },
           },
         ]);
@@ -133,38 +179,6 @@ const SignupScreen = ({ navigation }) => {
       setLoading(false);
     }
   };
-
-  // --- Animation Interpolations ---
-  const translateX = slideAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, -width], // Slide left by full screen width
-  });
-
-  const containerOpacity = slideAnim.interpolate({
-    inputRange: [0, 0.5, 1],
-    outputRange: [1, 0.8, 1], // Subtle dip in opacity during transition
-  });
-
-  // --- Reusable Components ---
-  const CustomInput = ({ placeholder, value, field, secure, showPass, togglePass, keyboard = 'default' }) => (
-    <View style={styles.inputWrapper}>
-      <TextInput
-        style={styles.input}
-        placeholder={placeholder}
-        value={value}
-        onChangeText={text => handleInputChange(field, text)}
-        keyboardType={keyboard}
-        autoCapitalize={field === 'email' ? 'none' : 'sentences'}
-        secureTextEntry={secure && !showPass}
-        placeholderTextColor="#999"
-      />
-      {secure && (
-        <TouchableOpacity style={styles.inputIcon} onPress={togglePass}>
-          <Ionicons name={showPass ? 'eye' : 'eye-off'} size={22} color="#666" />
-        </TouchableOpacity>
-      )}
-    </View>
-  );
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -197,6 +211,7 @@ const SignupScreen = ({ navigation }) => {
             <ScrollView 
               showsVerticalScrollIndicator={false}
               contentContainerStyle={styles.scrollContent}
+              keyboardShouldPersistTaps="handled"
             >
               {/* Header */}
               <View style={styles.header}>
@@ -215,30 +230,32 @@ const SignupScreen = ({ navigation }) => {
                 <View style={styles.card}>
                   
                   {/* Form Fields */}
+                  {/* We now pass an arrow function to onChangeText */}
                   <CustomInput 
                     placeholder="Full Name" 
                     value={formData.fullName} 
-                    field="fullName" 
+                    onChangeText={(text) => handleInputChange('fullName', text)}
                   />
                   
                   <CustomInput 
                     placeholder="Email Address" 
                     value={formData.email} 
-                    field="email" 
+                    onChangeText={(text) => handleInputChange('email', text)}
                     keyboard="email-address" 
+                    isEmail={true}
                   />
                   
                   <CustomInput 
                     placeholder="Phone Number (Optional)" 
                     value={formData.phone} 
-                    field="phone" 
+                    onChangeText={(text) => handleInputChange('phone', text)}
                     keyboard="phone-pad" 
                   />
                   
                   <CustomInput 
                     placeholder="Password (min 6 chars)" 
                     value={formData.password} 
-                    field="password" 
+                    onChangeText={(text) => handleInputChange('password', text)}
                     secure 
                     showPass={showPassword} 
                     togglePass={() => setShowPassword(!showPassword)} 
@@ -247,13 +264,13 @@ const SignupScreen = ({ navigation }) => {
                   <CustomInput 
                     placeholder="Confirm Password" 
                     value={formData.confirmPassword} 
-                    field="confirmPassword" 
+                    onChangeText={(text) => handleInputChange('confirmPassword', text)}
                     secure 
                     showPass={showConfirm} 
                     togglePass={() => setShowConfirm(!showConfirm)} 
                   />
 
-                  {/* Repairer Specific Section (Animated Expand) */}
+                  {/* Repairer Specific Section */}
                   {formData.userType === 'repairer' && (
                     <View style={styles.repairerSection}>
                       <Text style={styles.sectionTitle}>Select Your Expertise</Text>

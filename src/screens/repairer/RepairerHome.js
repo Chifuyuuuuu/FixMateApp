@@ -516,7 +516,7 @@ const styles = StyleSheet.create({
     color: '#333',
   },
   balanceCard: {
-    backgroundColor: '#007AFF',
+    backgroundColor: '#c2e2f8ff',
     padding: width * 0.04,
     borderRadius: width * 0.04,
     alignItems: 'center',
@@ -524,13 +524,13 @@ const styles = StyleSheet.create({
   },
   balanceLabel: {
     fontSize: width * 0.033,
-    color: 'rgba(255, 255, 255, 0.9)',
+    color: '#030e42ff',
     marginBottom: height * 0.005,
   },
   balanceAmount: {
     fontSize: width * 0.06,
     fontWeight: 'bold',
-    color: '#fff',
+    color: '#01030fff',
     marginBottom: height * 0.01,
   },
   withdrawButton: {
@@ -715,7 +715,7 @@ const styles = StyleSheet.create({
   completedJobPrice: {
     fontSize: width * 0.038,
     fontWeight: 'bold',
-    color: '#34C759',
+    color: '#1c6930ff',
   },
   ratingContainer: {
     backgroundColor: '#FFD700',
@@ -742,7 +742,7 @@ const styles = StyleSheet.create({
   },
   noJobsSubtext: {
     fontSize: width * 0.033,
-    color: '#999',
+    color: '#524f4fff',
     textAlign: 'center',
   },
   // Modal Styles
@@ -785,7 +785,7 @@ const styles = StyleSheet.create({
   balanceAmount: {
     fontSize: width * 0.05,
     fontWeight: 'bold',
-    color: '#fff',
+    color: '#051766ff',
   },
   inputContainer: {
     marginBottom: height * 0.03,

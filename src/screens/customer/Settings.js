@@ -16,7 +16,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-
+import { StorageService, StorageKeys } from '../../utils/userStorage';
 const { width, height } = Dimensions.get('window');
 
 const Settings = ({ navigation }) => {
@@ -184,37 +184,47 @@ const Settings = ({ navigation }) => {
   ];
 
   const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { 
-          text: 'Logout', 
-          style: 'destructive',
-          onPress: performLogout
-        }
-      ]
-    );
-  };
+  Alert.alert(
+    'Logout',
+    'Are you sure you want to logout?',
+    [
+      { text: 'Cancel', style: 'cancel' },
+      { 
+        text: 'Logout', 
+        style: 'destructive',
+        onPress: performLogout // Calls the function below
+      }
+    ]
+  );
+};
 
-  const performLogout = async () => {
-    try {
-      setLoading(true);
-      await AsyncStorage.multiRemove(['userData', 'bookings', 'userToken']);
-      
-      navigation.reset({
-        index: 0,
-        routes: [{ name: 'Welcome' }],
-      });
-      
-      Alert.alert('Logged Out', 'You have been successfully logged out.');
-    } catch (error) {
-      console.error('Error during logout:', error);
-      Alert.alert('Error', 'Failed to logout. Please try again.');
-    } finally {
-      setLoading(false);
-    }
+const performLogout = async () => {
+  try {
+    setLoading(true);
+
+    // CRITICAL FIX:
+    // We only remove the 'IS_LOGGED_IN' key.
+    // This keeps 'USER_DATA' (your name/email) safe in storage.
+    await StorageService.removeItem(StorageKeys.IS_LOGGED_IN);
+    
+    // Optional: Add a tiny delay so the loading spinner is visible for a moment
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    // Reset navigation stack so user can't swipe back to the app
+    navigation.reset({
+      index: 0,
+      routes: [{ name: 'Welcome' }], // Or change to 'Login' if you prefer
+    });
+    
+    // Note: I removed the success Alert here. 
+    // Seeing the Welcome screen is enough confirmation for the user.
+
+  } catch (error) {
+    console.error('Error during logout:', error);
+    Alert.alert('Error', 'Failed to logout. Please try again.');
+  } finally {
+    setLoading(false);
+  }
   };
 
   const handleSwitchAccount = () => {

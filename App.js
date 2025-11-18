@@ -8,6 +8,8 @@ import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LogBox } from 'react-native';
 import ErrorBoundary from './src/components/ErrorBoundary';
+import { initializeAdminData } from './src/utils/userStorage';
+
 
 // Import Screens
 import OnboardingScreen from './src/screens/OnboardingScreen';
@@ -28,6 +30,9 @@ import JobRequestDetails from './src/screens/repairer/JobRequestDetails';
 import MyServices from './src/screens/repairer/MyServices';
 import MyBookingRP from './src/screens/repairer/MyBookingsRP';
 import EarningsScreen from './src/screens/repairer/EarningsScreen';
+import AdminLoginScreen from './src/screens/AdminLoginScreen';
+import AdminDashboard from './src/screens/AdminDashboard';
+
 
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -113,7 +118,9 @@ function RepairerTabs() {
 
 export default function App() {
   const [isFirstLaunch, setIsFirstLaunch] = useState(null);
-
+  React.useEffect(() => {
+  initializeAdminData();
+  }, []);
   useEffect(() => {
     checkFirstLaunch();
   }, []);
@@ -160,6 +167,8 @@ export default function App() {
         <Stack.Screen name="Chat" component={ChatScreen} />
         <Stack.Screen name="JobRequestDetails" component={JobRequestDetails} />
         <Stack.Screen name="JobRequests" component={JobRequests} />
+        <Stack.Screen name="AdminLogin" component={AdminLoginScreen} />
+        <Stack.Screen name="AdminDashboard" component={AdminDashboard} />
       </Stack.Navigator>
     </NavigationContainer>
   );

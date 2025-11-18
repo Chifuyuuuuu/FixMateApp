@@ -434,13 +434,13 @@ const styles = StyleSheet.create({
   emptyStateText: {
     fontSize: width * 0.05,
     fontWeight: 'bold',
-    color: '#666',
+    color: '#6e6767ff',
     marginBottom: height * 0.01,
     textAlign: 'center',
   },
   emptyStateSubtext: {
     fontSize: width * 0.038,
-    color: '#999',
+    color: '#726868ff',
     textAlign: 'center',
     lineHeight: height * 0.025,
     marginBottom: height * 0.03,
