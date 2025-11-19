@@ -1,21 +1,47 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export const StorageKeys = {
-  USER_DATA: 'userData',
+  CUSTOMER_DATA: 'customerData',
+  REPAIRER_DATA: 'repairerData',
   USER_PREFERENCES: 'userPreferences',
   REPAIRER_PROFILE: 'repairerProfile',
   COMPLETED_JOBS: 'completedJobs',
   BOOKINGS: 'bookings',
   TRANSACTIONS: 'repairerTransactions',
   FIRST_LAUNCH: 'hasLaunched',
-  IS_LOGGED_IN: 'isLoggedIn', // <--- ADDED THIS
-  ADMIN_DATA: 'adminData', // NEW
-  WITHDRAWAL_REQUESTS: 'withdrawalRequests', // NEW
-  APP_BALANCE: 'appBalance' // NEW
+  IS_LOGGED_IN: 'isLoggedIn',
+  CURRENT_USER_TYPE: 'currentUserType',
+  ADMIN_DATA: 'adminData',
+  WITHDRAWAL_REQUESTS: 'withdrawalRequests',
+  APP_BALANCE: 'appBalance',
+  ALL_USERS: 'allUsers',
+  ACTIVE_BOOKINGS: 'activeBookings',
+  REPAIRER_REVIEWS: 'repairerReviews'
+};
+
+
+// Add this to your userStorage.js
+export const debugUserStorage = async () => {
+  try {
+    console.log('🔍 DEBUG STORAGE CONTENTS:');
+    
+    const customerData = await StorageService.getItem(StorageKeys.CUSTOMER_DATA);
+    const repairerData = await StorageService.getItem(StorageKeys.REPAIRER_DATA);
+    const currentUserType = await StorageService.getItem(StorageKeys.CURRENT_USER_TYPE);
+    const isLoggedIn = await StorageService.getItem(StorageKeys.IS_LOGGED_IN);
+    
+    console.log('👤 Customer Data:', customerData);
+    console.log('🔧 Repairer Data:', repairerData);
+    console.log('🎯 Current User Type:', currentUserType);
+    console.log('🔐 Is Logged In:', isLoggedIn);
+    
+    return { customerData, repairerData, currentUserType, isLoggedIn };
+  } catch (error) {
+    console.error('Debug storage error:', error);
+  }
 };
 
 export const StorageService = {
-  // Save data
   async setItem(key, value) {
     try {
       await AsyncStorage.setItem(key, JSON.stringify(value));
@@ -25,9 +51,7 @@ export const StorageService = {
       return false;
     }
   },
-  
 
-  // Get data
   async getItem(key) {
     try {
       const value = await AsyncStorage.getItem(key);
@@ -38,7 +62,6 @@ export const StorageService = {
     }
   },
 
-  // Remove data
   async removeItem(key) {
     try {
       await AsyncStorage.removeItem(key);
@@ -49,7 +72,6 @@ export const StorageService = {
     }
   },
 
-  // Clear all app data (WARNING: This deletes everything, including the account name)
   async clearAll() {
     try {
       await AsyncStorage.multiRemove(Object.values(StorageKeys));
@@ -60,7 +82,6 @@ export const StorageService = {
     }
   },
   
-  // Get multiple items
   async getMultiple(keys) {
     try {
       const values = await AsyncStorage.multiGet(keys);
@@ -75,150 +96,327 @@ export const StorageService = {
   }
 };
 
-// Admin Functions
-export const getAdminData = async () => {
-  // Always return dummy admin data
-  return {
-    id: 'admin001',
-    email: 'admin@fixmate.com',
-    password: 'admin123',
-    name: 'FixMate Administrator',
-    role: 'admin',
-    createdAt: new Date().toISOString()
-  };
+// ==================== USER MANAGEMENT ====================
+export const getAllUsers = async () => {
+  try {
+    const users = await StorageService.getItem(StorageKeys.ALL_USERS);
+    if (!users) {
+      // Return default users if none exist
+      const defaultUsers = [
+        {
+          id: 'user001',
+          name: 'Alice Johnson',
+          email: 'alice@example.com',
+          userType: 'customer',
+          joinDate: '2024-01-10',
+          totalBookings: 3
+        },
+        {
+          id: 'user002',
+          name: 'Bob Smith',
+          email: 'bob@example.com',
+          userType: 'customer',
+          joinDate: '2024-01-08',
+          totalBookings: 1
+        },
+        {
+          id: 'user003',
+          name: 'John TechMaster',
+          email: 'john.tech@example.com',
+          userType: 'repairer',
+          expertise: ['Electronics', 'Appliances'],
+          joinDate: '2024-01-05',
+          totalJobs: 12,
+          rating: 4.8
+        }
+      ];
+      await StorageService.setItem(StorageKeys.ALL_USERS, defaultUsers);
+      return defaultUsers;
+    }
+    return users;
+  } catch (error) {
+    console.error('Error getting all users:', error);
+    return [];
+  }
 };
 
+export const saveUserData = async (userData) => {
+  try {
+    const userWithId = {
+      ...userData,
+      id: userData.id || `user_${Date.now()}`,
+      isLoggedIn: true,
+      lastLogin: new Date().toISOString()
+    };
+    
+    console.log('💾 Saving user data for:', userData.userType);
+    
+    // Save to separate storage based on user type
+    let userSaved;
+    if (userData.userType === 'customer') {
+      userSaved = await StorageService.setItem(StorageKeys.CUSTOMER_DATA, userWithId);
+    } else {
+      userSaved = await StorageService.setItem(StorageKeys.REPAIRER_DATA, userWithId);
+    }
+    
+    if (!userSaved) {
+      throw new Error('Failed to save user data to storage');
+    }
+    
+    // Also save current user type
+    await StorageService.setItem(StorageKeys.CURRENT_USER_TYPE, userData.userType);
+    
+    // Also add to all users list (for admin purposes)
+    const allUsers = await getAllUsers();
+    const existingUserIndex = allUsers.findIndex(u => u.email === userData.email);
+    
+    if (existingUserIndex >= 0) {
+      allUsers[existingUserIndex] = userWithId;
+    } else {
+      allUsers.push(userWithId);
+    }
+    
+    await StorageService.setItem(StorageKeys.ALL_USERS, allUsers);
+    await StorageService.setItem(StorageKeys.IS_LOGGED_IN, true);
+    
+    console.log('✅ User data saved successfully for:', userData.userType);
+    return true;
+  } catch (error) {
+    console.error('❌ Error saving user data:', error);
+    return false;
+  }
+};
 
+export const getUserData = async () => {
+  try {
+    // First check which user type is currently logged in
+    const currentUserType = await StorageService.getItem(StorageKeys.CURRENT_USER_TYPE);
+    
+    if (!currentUserType) {
+      console.log('ℹ️ No current user type found');
+      return null;
+    }
+    
+    console.log('🔍 Getting user data for:', currentUserType);
+    
+    // Get data from the appropriate storage
+    if (currentUserType === 'customer') {
+      return await StorageService.getItem(StorageKeys.CUSTOMER_DATA);
+    } else {
+      return await StorageService.getItem(StorageKeys.REPAIRER_DATA);
+    }
+  } catch (error) {
+    console.error('❌ Error getting user data:', error);
+    return null;
+  }
+};
+
+export const getUserDataByType = async (userType) => {
+  try {
+    console.log('🔍 Getting user data for type:', userType);
+    
+    if (userType === 'customer') {
+      return await StorageService.getItem(StorageKeys.CUSTOMER_DATA);
+    } else {
+      return await StorageService.getItem(StorageKeys.REPAIRER_DATA);
+    }
+  } catch (error) {
+    console.error('❌ Error getting user data by type:', error);
+    return null;
+  }
+};
+
+// Also update clearUserData to be more specific about what it clears
+export const clearUserData = async () => {
+  try {
+    const currentUserType = await getCurrentUserType();
+    
+    // Only clear the data for the currently logged-in user type if you really want to
+    // But typically you don't want to do this on normal logout
+    if (currentUserType === 'customer') {
+      await StorageService.removeItem(StorageKeys.CUSTOMER_DATA);
+    } else if (currentUserType === 'repairer') {
+      await StorageService.removeItem(StorageKeys.REPAIRER_DATA);
+    }
+    
+    await StorageService.setItem(StorageKeys.IS_LOGGED_IN, false);
+    await StorageService.removeItem(StorageKeys.CURRENT_USER_TYPE);
+    
+    console.log('✅ User data cleared for:', currentUserType);
+    return true;
+  } catch (error) {
+    console.error('❌ Error clearing user data:', error);
+    return false;
+  }
+};
+
+export const isUserLoggedIn = async () => {
+  return await StorageService.getItem(StorageKeys.IS_LOGGED_IN);
+};
+
+export const getCurrentUserType = async () => {
+  return await StorageService.getItem(StorageKeys.CURRENT_USER_TYPE);
+};
+
+// ==================== LOGIN SESSION ====================
+// In userStorage.js, update these functions:
+
+
+// Add this to userStorage.js
+export const checkUserExists = async (email, userType) => {
+  try {
+    const userData = await getUserDataByType(userType);
+    return userData && userData.email === email.toLowerCase();
+  } catch (error) {
+    console.error('Error checking user existence:', error);
+    return false;
+  }
+};
+
+export const validateLogin = async (email, password, userType) => {
+  try {
+    const userData = await getUserDataByType(userType);
+    
+    if (!userData) {
+      return { success: false, error: 'No account found for this user type' };
+    }
+    
+    if (userData.email !== email.toLowerCase()) {
+      return { success: false, error: 'Email not found' };
+    }
+    
+    if (userData.password !== password) {
+      return { success: false, error: 'Incorrect password' };
+    }
+    
+    if (userData.userType !== userType) {
+      return { success: false, error: 'Wrong account type' };
+    }
+    
+    return { success: true, userData };
+  } catch (error) {
+    console.error('Error validating login:', error);
+    return { success: false, error: 'Login validation failed' };
+  }
+};
+
+export const loginUserSession = async (email, userType) => {
+  try {
+    console.log('🔐 Starting login session for:', email, 'as:', userType);
+    
+    // Get user data from the appropriate storage
+    const userData = await getUserDataByType(userType);
+    
+    if (userData && userData.email === email.toLowerCase()) {
+      console.log('✅ User found:', userData.name);
+      
+      // Update user data with login info
+      const updatedUser = {
+        ...userData,
+        lastLogin: new Date().toISOString(),
+        isLoggedIn: true
+      };
+      
+      // Save the updated user data
+      if (userType === 'customer') {
+        await StorageService.setItem(StorageKeys.CUSTOMER_DATA, updatedUser);
+      } else {
+        await StorageService.setItem(StorageKeys.REPAIRER_DATA, updatedUser);
+      }
+      
+      // Set session flags
+      await StorageService.setItem(StorageKeys.IS_LOGGED_IN, true);
+      await StorageService.setItem(StorageKeys.CURRENT_USER_TYPE, userType);
+      
+      console.log('✅ Login session created successfully');
+      return true;
+    }
+    
+    console.log('❌ User not found or email mismatch');
+    return false;
+  } catch (error) {
+    console.error('❌ Error creating login session:', error);
+    return false;
+  }
+};
+
+export const logoutUserSession = async () => {
+  try {
+    const currentUserType = await getCurrentUserType();
+    
+    if (currentUserType) {
+      // Only update login status, DON'T remove user data
+      const userData = await getUserDataByType(currentUserType);
+      if (userData) {
+        // Update user data to set isLoggedIn to false, but keep all other data
+        const updatedUser = {
+          ...userData,
+          isLoggedIn: false,
+          lastLogout: new Date().toISOString()
+        };
+        
+        // Save the updated user data back to storage
+        if (currentUserType === 'customer') {
+          await StorageService.setItem(StorageKeys.CUSTOMER_DATA, updatedUser);
+        } else {
+          await StorageService.setItem(StorageKeys.REPAIRER_DATA, updatedUser);
+        }
+      }
+    }
+    
+    // Only clear the session flags, not the user data
+    await StorageService.setItem(StorageKeys.IS_LOGGED_IN, false);
+    await StorageService.removeItem(StorageKeys.CURRENT_USER_TYPE);
+    
+    console.log('✅ Logout successful - user data preserved');
+    return true;
+  } catch (error) {
+    console.error('❌ Error during logout:', error);
+    return false;
+  }
+};
+
+// ==================== ADMIN FUNCTIONS ====================
+export const getAdminData = async () => {
+  const adminData = await StorageService.getItem(StorageKeys.ADMIN_DATA);
+  if (!adminData) {
+    const defaultAdmin = {
+      id: 'admin001',
+      email: 'admin@fixmate.com',
+      password: 'admin123',
+      name: 'FixMate Administrator',
+      role: 'admin',
+      createdAt: new Date().toISOString()
+    };
+    await saveAdminData(defaultAdmin);
+    return defaultAdmin;
+  }
+  return adminData;
+};
 
 export const saveAdminData = async (adminData) => {
   return await StorageService.setItem(StorageKeys.ADMIN_DATA, adminData);
 };
 
 export const getWithdrawalRequests = async () => {
-  // Dummy withdrawal requests
-  return [
-    {
-      id: '1',
-      repairerName: 'John TechMaster',
-      repairerId: 'rep001',
-      amount: 850,
-      method: 'Bank Transfer',
-      accountInfo: '****1234',
-      status: 'pending',
-      createdAt: '2024-01-15T10:30:00Z'
-    },
-    {
-      id: '2',
-      repairerName: 'Sarah FixIt',
-      repairerId: 'rep002',
-      amount: 620,
-      method: 'PayPal',
-      accountInfo: 'sarah.fix@example.com',
-      status: 'pending',
-      createdAt: '2024-01-14T14:20:00Z'
-    },
-    {
-      id: '3',
-      repairerName: 'Mike RepairPro',
-      repairerId: 'rep003',
-      amount: 1200,
-      method: 'Bank Transfer',
-      accountInfo: '****5678',
-      status: 'pending',
-      createdAt: '2024-01-13T09:15:00Z'
-    },
-    {
-      id: '4',
-      repairerName: 'Lisa QuickFix',
-      repairerId: 'rep004',
-      amount: 450,
-      method: 'PayPal',
-      accountInfo: 'lisa.quick@example.com',
-      status: 'approved',
-      createdAt: '2024-01-10T11:00:00Z',
-      processedAt: '2024-01-11T09:30:00Z'
-    },
-    {
-      id: '5',
-      repairerName: 'David GadgetRepair',
-      repairerId: 'rep005',
-      amount: 910,
-      method: 'Bank Transfer',
-      accountInfo: '****9012',
-      status: 'rejected',
-      createdAt: '2024-01-08T16:45:00Z',
-      processedAt: '2024-01-09T10:15:00Z'
-    }
-  ];
-};
-export const getAllUsers = async () => {
-  // Dummy users data
-  return [
-    {
-      id: 'user001',
-      name: 'Alice Johnson',
-      email: 'alice@example.com',
-      userType: 'customer',
-      joinDate: '2024-01-10',
-      totalBookings: 3
-    },
-    {
-      id: 'user002',
-      name: 'Bob Smith',
-      email: 'bob@example.com',
-      userType: 'customer',
-      joinDate: '2024-01-08',
-      totalBookings: 1
-    },
-    {
-      id: 'user003',
-      name: 'John TechMaster',
-      email: 'john.tech@example.com',
-      userType: 'repairer',
-      expertise: ['Electronics', 'Appliances'],
-      joinDate: '2024-01-05',
-      totalJobs: 12,
-      rating: 4.8
-    },
-    {
-      id: 'user004',
-      name: 'Sarah FixIt',
-      email: 'sarah.fix@example.com',
-      userType: 'repairer',
-      expertise: ['Plumbing', 'Structural'],
-      joinDate: '2024-01-03',
-      totalJobs: 8,
-      rating: 4.9
-    },
-    {
-      id: 'user005',
-      name: 'Mike RepairPro',
-      email: 'mike.repair@example.com',
-      userType: 'repairer',
-      expertise: ['Vehicles', 'Electrical'],
-      joinDate: '2024-01-02',
-      totalJobs: 15,
-      rating: 4.7
-    },
-    {
-      id: 'user006',
-      name: 'Carol Davis',
-      email: 'carol@example.com',
-      userType: 'customer',
-      joinDate: '2024-01-12',
-      totalBookings: 2
-    },
-    {
-      id: 'user007',
-      name: 'Lisa QuickFix',
-      email: 'lisa.quick@example.com',
-      userType: 'repairer',
-      expertise: ['Appliances', 'Electronics'],
-      joinDate: '2024-01-01',
-      totalJobs: 20,
-      rating: 4.9
-    }
-  ];
+  const requests = await StorageService.getItem(StorageKeys.WITHDRAWAL_REQUESTS);
+  if (!requests) {
+    const defaultRequests = [
+      {
+        id: '1',
+        repairerName: 'John TechMaster',
+        repairerId: 'rep001',
+        amount: 850,
+        method: 'Bank Transfer',
+        accountInfo: '****1234',
+        status: 'pending',
+        createdAt: '2024-01-15T10:30:00Z'
+      }
+    ];
+    await StorageService.setItem(StorageKeys.WITHDRAWAL_REQUESTS, defaultRequests);
+    return defaultRequests;
+  }
+  return requests;
 };
 
 export const saveWithdrawalRequest = async (request) => {
@@ -233,93 +431,75 @@ export const saveWithdrawalRequest = async (request) => {
 };
 
 export const updateWithdrawalRequest = async (requestId, updates) => {
-  // For demo purposes, we'll just return success
-  console.log(`Updating withdrawal ${requestId}:`, updates);
-  return true;
+  const requests = await getWithdrawalRequests();
+  const requestIndex = requests.findIndex(r => r.id === requestId);
+  
+  if (requestIndex >= 0) {
+    requests[requestIndex] = { ...requests[requestIndex], ...updates };
+    await StorageService.setItem(StorageKeys.WITHDRAWAL_REQUESTS, requests);
+    return true;
+  }
+  return false;
 };
 
-
 export const getAppBalance = async () => {
-  // Dummy balance data
-  return {
-    totalRevenue: 25480,
-    availableBalance: 15200,
-    pendingWithdrawals: 3280,
-    completedWithdrawals: 7000,
-    monthlyRevenue: 5240,
-    totalUsers: 47
-  };
+  const balance = await StorageService.getItem(StorageKeys.APP_BALANCE);
+  if (!balance) {
+    const defaultBalance = {
+      totalRevenue: 25480,
+      availableBalance: 15200,
+      pendingWithdrawals: 3280,
+      completedWithdrawals: 7000,
+      monthlyRevenue: 5240,
+      totalUsers: 47
+    };
+    await StorageService.setItem(StorageKeys.APP_BALANCE, defaultBalance);
+    return defaultBalance;
+  }
+  return balance;
 };
 
 export const updateAppBalance = async (updates) => {
-  // For demo purposes, we'll just return success
-  console.log('Updating app balance:', updates);
-  return true;
+  const currentBalance = await getAppBalance();
+  const updatedBalance = { ...currentBalance, ...updates };
+  return await StorageService.setItem(StorageKeys.APP_BALANCE, updatedBalance);
 };
 
-
-
-// Initialize admin data (call this when app starts)
-export const initializeAdminData = async () => {
+// ==================== INITIALIZATION ====================
+export const initializeAppData = async () => {
   try {
-    const existingAdmin = await getAdminData();
-    if (!existingAdmin) {
-      console.log('🔄 Initializing admin data...');
-      const adminData = {
-        id: 'admin001',
-        email: 'admin@fixmate.com',
-        password: 'admin123',
-        name: 'FixMate Administrator',
-        role: 'admin',
-        createdAt: new Date().toISOString()
-      };
-      await saveAdminData(adminData);
-      
-      // Initialize app balance
-      await updateAppBalance({
-        totalRevenue: 10000,
-        availableBalance: 8500,
-        pendingWithdrawals: 1500,
-        completedWithdrawals: 5000
-      });
-      
-      console.log('✅ Admin data initialized successfully');
-    } else {
-      console.log('ℹ️ Admin data already exists');
-    }
+    console.log('🔄 Initializing app data...');
+    
+    // Initialize all data
+    await getAdminData();
+    await getAppBalance();
+    await getWithdrawalRequests();
+    await getAllUsers();
+    
+    console.log('✅ App data initialized successfully');
+    return true;
   } catch (error) {
-    console.error('❌ Error initializing admin data:', error);
+    console.error('❌ Error initializing app data:', error);
+    return false;
   }
 };
 
-export const loginUserSession = async () => {
-  // Simple session management for demo
-  return true;
+// Alias for backward compatibility
+export const initializeAdminData = initializeAppData;
+
+// ==================== DEBUG FUNCTIONS ====================
+export const debugStorage = async () => {
+  try {
+    const keys = await AsyncStorage.getAllKeys();
+    const stores = await AsyncStorage.multiGet(keys);
+    
+    console.log('📦 CURRENT STORAGE CONTENTS:');
+    stores.forEach(([key, value]) => {
+      console.log(`🔑 ${key}:`, value ? JSON.parse(value) : 'null');
+    });
+    
+    return stores;
+  } catch (error) {
+    console.error('Debug storage error:', error);
+  }
 };
-
-export const logoutUserSession = async () => {
-  // Simple session management for demo
-  return true;
-};
-
-// --- HELPER FUNCTIONS ---
-
-// // 1. Save User (Signup)
-// export const saveUserData = async (userData) => {
-//   return await StorageService.setItem(StorageKeys.USER_DATA, userData);
-// };
-
-// // 2. Get User (Login / Home Load)
-// export const getUserData = async () => {
-//   return await StorageService.getItem(StorageKeys.USER_DATA);
-// };
-
-// // 3. Set Session (Login Success)
-// export const loginUserSession = async () => {
-//   return await StorageService.setItem(StorageKeys.IS_LOGGED_IN, true);
-// };
-
-// // 4. Destroy Session (Logout) - ONLY removes the session, keeps the data
-// export const logoutUserSession = async () => {
-//   return await StorageService.removeItem(StorageKeys.IS_LOGGED_IN);
-// };

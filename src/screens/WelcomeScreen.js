@@ -19,6 +19,22 @@ const WelcomeScreen = ({ navigation }) => {
 
   const styles = createStyles(width, height);
 
+  const handleLogin = () => {
+    navigation.navigate('Login');
+  };
+
+  const handleCustomerSignup = () => {
+    navigation.navigate('Signup', { userType: 'customer' });
+  };
+
+  const handleRepairerSignup = () => {
+    navigation.navigate('Signup', { userType: 'repairer' });
+  };
+
+  const handleAdminAccess = () => {
+    navigation.navigate('AdminLogin');
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.background} />
@@ -45,7 +61,7 @@ const WelcomeScreen = ({ navigation }) => {
       <View style={styles.logoContainer}>
         <View style={styles.logoBackground}>
           <Image
-            source={require('../../assets/logo.png')}
+            source={require('../../assets/logo.jpg')}
             style={styles.logo}
             resizeMode="contain"
           />
@@ -64,13 +80,13 @@ const WelcomeScreen = ({ navigation }) => {
       <View style={styles.actionSection}>
         <TouchableOpacity
           style={styles.primaryButton}
-          onPress={() => navigation.navigate('Signup', { userType: 'customer' })}
+          onPress={handleCustomerSignup}
         >
           <Text style={styles.primaryButtonText}>Get Started as Customer</Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          onPress={() => navigation.navigate('Signup', { userType: 'repairer' })}
+          onPress={handleRepairerSignup}
         >
           <Text style={styles.offerText}>
             Offer your services?{' '}
@@ -83,17 +99,19 @@ const WelcomeScreen = ({ navigation }) => {
       <View style={styles.footer}>
         <View style={styles.loginRow}>
           <Text style={styles.loginText}>Already have an account? </Text>
-          <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+          <TouchableOpacity onPress={handleLogin}>
             <Text style={styles.loginLink}>Sign In</Text>
           </TouchableOpacity>
         </View>
+        
+        {/* Separate Admin Access */}
+        <TouchableOpacity 
+          style={styles.adminLink}
+          onPress={handleAdminAccess}
+        >
+          <Text style={styles.adminLinkText}>Admin Access</Text>
+        </TouchableOpacity>
       </View>
-      <TouchableOpacity 
-      style={styles.adminLink}
-       onPress={() => navigation.navigate('AdminLogin')}
-      >
-      <Text style={styles.adminLinkText}>Admin Access</Text>
-      </TouchableOpacity>
     </View>
   );
 };
@@ -109,16 +127,6 @@ const createStyles = (width, height) =>
       ...StyleSheet.absoluteFillObject,
       backgroundColor: '#77A7D6',
     },
-    adminLink: {
-    marginTop: 10,
-     padding: 8,
-    },
-    adminLinkText: {
-    fontSize: 12,
-    color: '#666',
-    textAlign: 'center',
-    textDecorationLine: 'underline',
-},
     header: {
       marginTop: verticalScale(40),
     },
@@ -249,11 +257,15 @@ const createStyles = (width, height) =>
       fontWeight: '600',
       textDecorationLine: 'underline',
     },
-    demoHint: {
-      fontSize: moderateScale(11),
-      color: '#999',
+    adminLink: {
+      padding: moderateScale(8),
+      marginTop: verticalScale(5),
+    },
+    adminLinkText: {
+      fontSize: moderateScale(12),
+      color: '#666',
       textAlign: 'center',
-      fontStyle: 'italic',
+      textDecorationLine: 'underline',
     },
   });
 

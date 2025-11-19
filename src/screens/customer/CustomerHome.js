@@ -17,8 +17,10 @@ import {
   Platform,
   Modal,
   Image,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { getUserDataByType, debugUserStorage } from '../../utils/userStorage';
 
 // Import your logo images from assets
 const categoryLogos = {
@@ -362,7 +364,8 @@ const ServiceCard = ({ service, onPress }) => {
   );
 };
 
-const CustomerHome = ({ navigation }) => {
+const CustomerHome = ({ navigation, route }) => {
+  const [userData, setUserData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -382,10 +385,32 @@ const CustomerHome = ({ navigation }) => {
   const carouselRef = useRef(null);
 
   useEffect(() => {
-    setTimeout(() => {
-      setLoading(false);
-    }, 1400);
+    loadUserData();
   }, []);
+
+  const loadUserData = async () => {
+    try {
+      setLoading(true);
+      
+      // DEBUG: Check what's in storage
+      await debugUserStorage();
+      
+      // EXPLICITLY get customer data
+      const customerData = await getUserDataByType('customer');
+      console.log('👤 Loaded customer data in CustomerHome:', customerData);
+      
+      if (customerData) {
+        setUserData(customerData);
+      } else {
+        console.log('❌ No customer data found in CustomerHome');
+        // Handle the case where no customer data is found
+      }
+    } catch (error) {
+      console.error('Error loading customer data in CustomerHome:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   /* -------------------------
       AUTO-SCROLL CAROUSEL
@@ -653,8 +678,25 @@ const CustomerHome = ({ navigation }) => {
     );
   };
 
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text>Loading customer data...</Text>
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
+      {/* Welcome Header with User Info */}
+      {userData && (
+        <View style={styles.welcomeHeader}>
+          <Text style={styles.welcomeText}>Welcome back, {userData.name}!</Text>
+          <Text style={styles.welcomeSubtext}>What would you like to fix today?</Text>
+        </View>
+      )}
+
       {/* Search */}
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
@@ -704,6 +746,31 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#77A7D6',
+  },
+
+  // Loading styles
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#77A7D6',
+  },
+
+  // Welcome Header
+  welcomeHeader: {
+    paddingHorizontal: basePaddingH,
+    paddingTop: 20,
+    paddingBottom: 10,
+  },
+  welcomeText: {
+    fontSize: Math.max(20, width * 0.055),
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: 4,
+  },
+  welcomeSubtext: {
+    fontSize: Math.max(14, width * 0.04),
+    color: '#e6f0fa',
   },
 
   searchContainer: {

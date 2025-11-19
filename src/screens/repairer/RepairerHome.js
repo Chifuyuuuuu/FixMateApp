@@ -10,9 +10,11 @@ import {
   ScrollView,
   Alert,
   Modal,
-  TextInput
+  TextInput,
+  ActivityIndicator
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getUserDataByType, debugUserStorage } from '../../utils/userStorage';
 
 const { width, height } = Dimensions.get('window');
 
@@ -34,41 +36,32 @@ const RepairerHome = ({ navigation }) => {
     try {
       setLoading(true);
       
-      // Load repairer profile data - try multiple possible storage keys
-      let userData = null;
+      // DEBUG: Check what's in storage
+      await debugUserStorage();
       
-      // Try to get from userData first (from registration)
-      const userDataString = await AsyncStorage.getItem('userData');
-      if (userDataString) {
-        userData = JSON.parse(userDataString);
-      }
+      // EXPLICITLY get repairer data from the correct storage
+      const repairerDataFromStorage = await getUserDataByType('repairer');
+      console.log('🔧 Loaded repairer data in RepairerHome:', repairerDataFromStorage);
       
-      // If no userData found, try repairerProfile as fallback
-      if (!userData) {
-        const repairerProfile = await AsyncStorage.getItem('repairerProfile');
-        if (repairerProfile) {
-          userData = JSON.parse(repairerProfile);
-        }
-      }
-
-      if (userData) {
+      if (repairerDataFromStorage) {
         // Transform the user data to match our expected structure
         const transformedData = {
-          name: userData.name || 'Repairer',
-          balance: userData.balance || '₱0.00',
-          completedJobs: userData.completedJobs || 0,
-          rating: userData.rating || '0.0',
-          memberSince: userData.memberSince || new Date().getFullYear().toString(),
-          email: userData.email || '',
-          phone: userData.phone || '',
-          address: userData.address || '',
-          expertise: userData.expertise || []
+          name: repairerDataFromStorage.name || 'Repairer',
+          balance: repairerDataFromStorage.balance || '₱0.00',
+          completedJobs: repairerDataFromStorage.completedJobs || 0,
+          rating: repairerDataFromStorage.rating || '0.0',
+          memberSince: repairerDataFromStorage.memberSince || new Date().getFullYear().toString(),
+          email: repairerDataFromStorage.email || '',
+          phone: repairerDataFromStorage.phone || '',
+          address: repairerDataFromStorage.address || '',
+          expertise: repairerDataFromStorage.expertise || []
         };
         setRepairerData(transformedData);
         
         // Also ensure we have a repairerProfile for backward compatibility
         await AsyncStorage.setItem('repairerProfile', JSON.stringify(transformedData));
       } else {
+        console.log('❌ No repairer data found in RepairerHome');
         // Set default data if none exists - FIXED: Added default balance
         const defaultRepairerData = {
           name: 'Repairer',
@@ -284,6 +277,7 @@ const RepairerHome = ({ navigation }) => {
     </TouchableOpacity>
   );
 
+  // FIXED: Removed extra closing </TouchableOpacity> tag
   const renderCompletedJob = ({ item }) => (
     <View style={styles.completedJobCard}>
       <View style={styles.completedJobHeader}>
@@ -390,10 +384,11 @@ const RepairerHome = ({ navigation }) => {
     </Modal>
   );
 
-  if (loading || !repairerData) {
+  if (loading) {
     return (
       <View style={styles.loadingContainer}>
-        <Text>Loading...</Text>
+        <ActivityIndicator size="large" color="#007AFF" />
+        <Text>Loading repairer data...</Text>
       </View>
     );
   }
@@ -404,7 +399,12 @@ const RepairerHome = ({ navigation }) => {
       <View style={styles.header}>
         <View>
           <Text style={styles.welcomeText}>Welcome back,</Text>
-          <Text style={styles.repairerName}>{repairerData.name}</Text>
+          <Text style={styles.repairerName}>{repairerData?.name || 'Repairer'}</Text>
+          {repairerData?.expertise && repairerData.expertise.length > 0 && (
+            <Text style={styles.expertiseText}>
+              Expertise: {repairerData.expertise.join(', \n ')}
+            </Text>
+          )}
         </View>
         <View style={styles.balanceCard}>
           <Text style={styles.balanceLabel}>Current Balance</Text>
@@ -479,7 +479,6 @@ const RepairerHome = ({ navigation }) => {
   );
 };
 
-// ... (styles remain exactly the same as in the previous code)
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -489,7 +488,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#77A7D6',
   },
   header: {
     flexDirection: 'row',
@@ -507,13 +506,19 @@ const styles = StyleSheet.create({
   },
   welcomeText: {
     fontSize: width * 0.04,
-    color: '#666',
+    color: '#e6f0fa',
     marginBottom: height * 0.005,
   },
   repairerName: {
     fontSize: width * 0.06,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#fff',
+    marginBottom: height * 0.005,
+  },
+  expertiseText: {
+    fontSize: width * 0.035,
+    color: '#e6f0fa',
+    fontStyle: 'italic',
   },
   balanceCard: {
     backgroundColor: '#c2e2f8ff',
@@ -568,18 +573,18 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: width * 0.05,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#fff',
   },
   seeAllText: {
     fontSize: width * 0.035,
-    color: '#007AFF',
+    color: '#FFBD59',
     fontWeight: '600',
   },
   statsList: {
     marginTop: height * 0.01,
   },
   statCard: {
-    backgroundColor: '#fff',
+    backgroundColor: '#FFBD59',
     padding: width * 0.04,
     borderRadius: width * 0.03,
     marginRight: width * 0.03,
@@ -737,12 +742,12 @@ const styles = StyleSheet.create({
   },
   noJobsText: {
     fontSize: width * 0.04,
-    color: '#666',
+    color: '#e6f0fa',
     marginBottom: height * 0.005,
   },
   noJobsSubtext: {
     fontSize: width * 0.033,
-    color: '#524f4fff',
+    color: '#e6f0fa',
     textAlign: 'center',
   },
   // Modal Styles

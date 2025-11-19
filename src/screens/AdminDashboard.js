@@ -5,451 +5,725 @@ import {
   Text,
   TouchableOpacity,
   StyleSheet,
-  ScrollView,
   SafeAreaView,
-  Alert
+  ScrollView,
+  Dimensions,
+  Alert,
+  ActivityIndicator,
+  RefreshControl,
+  FlatList,
+  Modal,
+  TextInput,
+  StatusBar
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { 
-  getAppBalance, 
-  getWithdrawalRequests, 
-  updateWithdrawalRequest,
-  getAllUsers 
-} from '../utils/userStorage';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const { width, height } = Dimensions.get('window');
+
+// Responsive sizing functions
+const responsiveWidth = (percentage) => (width * percentage) / 100;
+const responsiveHeight = (percentage) => (height * percentage) / 100;
+const responsiveFontSize = (baseSize) => {
+  const scale = Math.min(width, height) / 375;
+  return Math.round(baseSize * Math.min(scale, 1.2)); // Limit scaling
+};
 
 const AdminDashboard = ({ navigation }) => {
-  const [activeTab, setActiveTab] = useState('overview');
-  const [balance, setBalance] = useState(null);
-  const [withdrawalRequests, setWithdrawalRequests] = useState([]);
-  const [users, setUsers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [stats, setStats] = useState({
+    totalUsers: 12,
+    totalRepairers: 8,
+    totalBookings: 45,
+    totalRevenue: 12500,
+    pendingBookings: 5,
+    completedBookings: 32
+  });
+  const [recentActivities, setRecentActivities] = useState([
+    {
+      id: '1',
+      type: 'user_registration',
+      title: 'New User Registered',
+      description: 'John Doe joined FixMate',
+      timestamp: new Date().toISOString(),
+      icon: 'person-add',
+      color: '#10B981'
+    },
+    {
+      id: '2',
+      type: 'repairer_registration',
+      title: 'New Repairer Joined',
+      description: 'Mike Johnson is now available',
+      timestamp: new Date().toISOString(),
+      icon: 'construct',
+      color: '#3B82F6'
+    },
+    {
+      id: '3',
+      type: 'new_booking',
+      title: 'New Service Booking',
+      description: 'Sarah booked AC Repair',
+      timestamp: new Date().toISOString(),
+      icon: 'calendar',
+      color: '#F59E0B'
+    }
+  ]);
+  const [userManagementModal, setUserManagementModal] = useState(false);
+  const [selectedUserType, setSelectedUserType] = useState('customers');
 
   useEffect(() => {
-    loadData();
+    loadDashboardData();
   }, []);
 
-  const loadData = async () => {
-    const [balanceData, requests, usersData] = await Promise.all([
-      getAppBalance(),
-      getWithdrawalRequests(),
-      getAllUsers()
-    ]);
-    
-    setBalance(balanceData);
-    setWithdrawalRequests(requests);
-    setUsers(usersData);
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      // Simulate API call
+      setTimeout(() => {
+        setLoading(false);
+      }, 1000);
+    } catch (error) {
+      console.error('Error loading dashboard data:', error);
+      Alert.alert('Error', 'Failed to load dashboard data');
+      setLoading(false);
+    }
   };
 
-  const handleWithdrawalAction = async (requestId, action) => {
-    if (action === 'approve') {
-      Alert.alert(
-        'Approve Withdrawal',
-        'This withdrawal request has been approved (demo).',
-        [{ text: 'OK' }]
-      );
-    } else {
-      Alert.alert(
-        'Reject Withdrawal',
-        'This withdrawal request has been rejected (demo).',
-        [{ text: 'OK' }]
-      );
-    }
-    
-    // Reload to show updated data
-    await loadData();
+  const onRefresh = () => {
+    setRefreshing(true);
+    loadDashboardData();
+    setTimeout(() => setRefreshing(false), 1000);
   };
 
   const handleLogout = () => {
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Welcome' }],
-    });
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Logout', 
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await AsyncStorage.removeItem('userSession');
+              navigation.reset({
+                index: 0,
+                routes: [{ name: 'Welcome' }],
+              });
+            } catch (error) {
+              console.error('Logout error:', error);
+            }
+          }
+        }
+      ]
+    );
   };
 
-  const renderOverview = () => (
-    <View style={styles.tabContent}>
-      {/* Stats Grid */}
-      <View style={styles.statsGrid}>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>₱{balance?.totalRevenue?.toLocaleString()}</Text>
-          <Text style={styles.statLabel}>Total Revenue</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>₱{balance?.availableBalance?.toLocaleString()}</Text>
-          <Text style={styles.statLabel}>Available Balance</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>{balance?.totalUsers}</Text>
-          <Text style={styles.statLabel}>Total Users</Text>
-        </View>
-        <View style={styles.statCard}>
-          <Text style={styles.statValue}>₱{balance?.monthlyRevenue?.toLocaleString()}</Text>
-          <Text style={styles.statLabel}>Monthly Revenue</Text>
-        </View>
+  // Stat Card Component
+  const StatCard = ({ title, value, icon, color, onPress }) => (
+    <TouchableOpacity 
+      style={[styles.statCard, { backgroundColor: color }]}
+      onPress={onPress}
+    >
+      <View style={styles.statIconContainer}>
+        <Ionicons name={icon} size={responsiveFontSize(20)} color="#fff" />
       </View>
+      <View style={styles.statContent}>
+        <Text style={styles.statValue}>{value}</Text>
+        <Text style={styles.statTitle}>{title}</Text>
+      </View>
+    </TouchableOpacity>
+  );
 
-      {/* Quick Stats */}
-      <View style={styles.quickStats}>
-        <View style={styles.quickStat}>
-          <Ionicons name="people-outline" size={24} color="#3182ce" />
-          <View style={styles.quickStatInfo}>
-            <Text style={styles.quickStatValue}>
-              {users.filter(u => u.userType === 'customer').length}
-            </Text>
-            <Text style={styles.quickStatLabel}>Customers</Text>
-          </View>
-        </View>
-        <View style={styles.quickStat}>
-          <Ionicons name="construct-outline" size={24} color="#3182ce" />
-          <View style={styles.quickStatInfo}>
-            <Text style={styles.quickStatValue}>
-              {users.filter(u => u.userType === 'repairer').length}
-            </Text>
-            <Text style={styles.quickStatLabel}>Repairers</Text>
-          </View>
-        </View>
-        <View style={styles.quickStat}>
-          <Ionicons name="cash-outline" size={24} color="#3182ce" />
-          <View style={styles.quickStatInfo}>
-            <Text style={styles.quickStatValue}>
-              {withdrawalRequests.filter(req => req.status === 'pending').length}
-            </Text>
-            <Text style={styles.quickStatLabel}>Pending Withdrawals</Text>
-          </View>
-        </View>
+  // Activity Item Component
+  const ActivityItem = ({ item }) => (
+    <View style={styles.activityItem}>
+      <View style={[styles.activityIcon, { backgroundColor: item.color }]}>
+        <Ionicons name={item.icon} size={responsiveFontSize(14)} color="#fff" />
+      </View>
+      <View style={styles.activityContent}>
+        <Text style={styles.activityTitle}>{item.title}</Text>
+        <Text style={styles.activityDescription}>{item.description}</Text>
+        <Text style={styles.activityTime}>
+          {new Date(item.timestamp).toLocaleTimeString()}
+        </Text>
       </View>
     </View>
   );
 
-  const renderWithdrawals = () => (
-    <View style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Withdrawal Requests</Text>
-      
-      {withdrawalRequests
-        .filter(req => req.status === 'pending')
-        .map(request => (
-          <View key={request.id} style={styles.withdrawalCard}>
-            <View style={styles.withdrawalHeader}>
-              <Text style={styles.repairerName}>{request.repairerName}</Text>
-              <Text style={styles.amount}>${request.amount}</Text>
-            </View>
-            <Text style={styles.withdrawalMethod}>{request.method} • {request.accountInfo}</Text>
-            <Text style={styles.requestDate}>
-              Requested: {new Date(request.createdAt).toLocaleDateString()}
-            </Text>
-            <View style={styles.actionButtons}>
-              <TouchableOpacity
-                style={[styles.actionButton, styles.approveButton]}
-                onPress={() => handleWithdrawalAction(request.id, 'approve')}
-              >
-                <Text style={styles.actionButtonText}>Approve</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.actionButton, styles.rejectButton]}
-                onPress={() => handleWithdrawalAction(request.id, 'reject')}
-              >
-                <Text style={styles.actionButtonText}>Reject</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        ))}
-    </View>
+  // Quick Action Component
+  const QuickActionButton = ({ title, icon, color, onPress }) => (
+    <TouchableOpacity style={styles.quickAction} onPress={onPress}>
+      <View style={[styles.quickActionIcon, { backgroundColor: color }]}>
+        <Ionicons name={icon} size={responsiveFontSize(18)} color="#fff" />
+      </View>
+      <Text style={styles.quickActionText}>{title}</Text>
+    </TouchableOpacity>
   );
 
-  const renderUsers = () => (
-    <View style={styles.tabContent}>
-      <Text style={styles.sectionTitle}>Registered Users</Text>
-      
-      {users.map(user => (
-        <View key={user.id} style={styles.userCard}>
-          <View style={styles.userInfo}>
-            <Text style={styles.userName}>{user.name}</Text>
-            <Text style={styles.userEmail}>{user.email}</Text>
-            <Text style={styles.userMeta}>
-              Joined: {new Date(user.joinDate).toLocaleDateString()}
-              {user.totalBookings && ` • ${user.totalBookings} bookings`}
-              {user.totalJobs && ` • ${user.totalJobs} jobs`}
-              {user.rating && ` • ⭐ ${user.rating}`}
-            </Text>
-          </View>
-          <View style={[
-            styles.userTypeBadge,
-            { backgroundColor: user.userType === 'customer' ? '#e0f2fe' : '#f0fdf4' }
-          ]}>
-            <Text style={[
-              styles.userTypeText,
-              { color: user.userType === 'customer' ? '#0369a1' : '#166534' }
-            ]}>
-              {user.userType}
-            </Text>
-          </View>
-        </View>
-      ))}
-    </View>
-  );
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <StatusBar backgroundColor="#1A365D" barStyle="light-content" />
+        <ActivityIndicator size="large" color="#3182CE" />
+        <Text style={styles.loadingText}>Loading Dashboard...</Text>
+      </View>
+    );
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Header */}
+    <View style={styles.container}>
+      <StatusBar backgroundColor="#1A365D" barStyle="light-content" />
+      
+      {/* Fixed Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Admin Dashboard</Text>
+        <View style={styles.headerContent}>
+          <Text style={styles.headerTitle}>Admin Dashboard</Text>
+          <Text style={styles.headerSubtitle}>FixMate Management System</Text>
+        </View>
         <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={24} color="#fff" />
+          <Ionicons name="log-out-outline" size={responsiveFontSize(18)} color="#fff" />
         </TouchableOpacity>
       </View>
 
-      {/* Tabs */}
-      <View style={styles.tabContainer}>
-        {['overview', 'withdrawals', 'users'].map(tab => (
-          <TouchableOpacity
-            key={tab}
-            style={[styles.tab, activeTab === tab && styles.activeTab]}
-            onPress={() => setActiveTab(tab)}
-          >
-            <Text style={[styles.tabText, activeTab === tab && styles.activeTabText]}>
-              {tab.charAt(0).toUpperCase() + tab.slice(1)}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Content */}
-      <ScrollView style={styles.content}>
-        {activeTab === 'overview' && renderOverview()}
-        {activeTab === 'withdrawals' && renderWithdrawals()}
-        {activeTab === 'users' && renderUsers()}
-        
-        {/* Demo Notice */}
-        <View style={styles.demoNotice}>
-          <Text style={styles.demoNoticeText}>
-            💡 This is a demo admin panel with sample data
-          </Text>
+      {/* Scrollable Content */}
+      <ScrollView 
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        }
+      >
+        {/* Stats Overview - FIXED GRID LAYOUT */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Overview</Text>
+          <View style={styles.statsContainer}>
+            {/* Row 1 */}
+            <View style={styles.statsRow}>
+              <StatCard
+                title="Total Users"
+                value={stats.totalUsers}
+                icon="people"
+                color="#10B981"
+                onPress={() => setUserManagementModal(true)}
+              />
+              <StatCard
+                title="Total Repairers"
+                value={stats.totalRepairers}
+                icon="construct"
+                color="#3B82F6"
+                onPress={() => setUserManagementModal(true)}
+              />
+            </View>
+            {/* Row 2 */}
+            <View style={styles.statsRow}>
+              <StatCard
+                title="Total Bookings"
+                value={stats.totalBookings}
+                icon="calendar"
+                color="#F59E0B"
+                onPress={() => navigation.navigate('BookingManagement')}
+              />
+              <StatCard
+                title="Pending Bookings"
+                value={stats.pendingBookings}
+                icon="time"
+                color="#EF4444"
+                onPress={() => navigation.navigate('BookingManagement')}
+              />
+            </View>
+            {/* Row 3 */}
+            <View style={styles.statsRow}>
+              <StatCard
+                title="Completed"
+                value={stats.completedBookings}
+                icon="checkmark-done"
+                color="#8B5CF6"
+                onPress={() => navigation.navigate('BookingManagement')}
+              />
+              <StatCard
+                title="Total Revenue"
+                value={`₱${stats.totalRevenue.toLocaleString()}`}
+                icon="cash"
+                color="#06B6D4"
+                onPress={() => navigation.navigate('RevenueReports')}
+              />
+            </View>
+          </View>
         </View>
+
+        {/* Quick Actions - FIXED GRID LAYOUT */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Quick Actions</Text>
+          <View style={styles.quickActionsContainer}>
+            <View style={styles.quickActionsRow}>
+              <QuickActionButton
+                title="Manage Users"
+                icon="people"
+                color="#10B981"
+                onPress={() => setUserManagementModal(true)}
+              />
+              <QuickActionButton
+                title="Bookings"
+                icon="calendar"
+                color="#3B82F6"
+                onPress={() => navigation.navigate('BookingManagement')}
+              />
+            </View>
+            <View style={styles.quickActionsRow}>
+              <QuickActionButton
+                title="Revenue"
+                icon="cash"
+                color="#F59E0B"
+                onPress={() => navigation.navigate('RevenueReports')}
+              />
+              <QuickActionButton
+                title="Settings"
+                icon="settings"
+                color="#8B5CF6"
+                onPress={() => navigation.navigate('AdminSettings')}
+              />
+            </View>
+          </View>
+        </View>
+
+        {/* Recent Activities */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>Recent Activities</Text>
+            <TouchableOpacity>
+              <Text style={styles.seeAllText}>See All</Text>
+            </TouchableOpacity>
+          </View>
+          <View style={styles.activitiesList}>
+            {recentActivities.length > 0 ? (
+              recentActivities.map((activity) => (
+                <ActivityItem key={activity.id} item={activity} />
+              ))
+            ) : (
+              <View style={styles.emptyState}>
+                <Ionicons name="time" size={responsiveFontSize(32)} color="#CBD5E0" />
+                <Text style={styles.emptyStateText}>No recent activities</Text>
+              </View>
+            )}
+          </View>
+        </View>
+
+        {/* System Status */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>System Status</Text>
+          <View style={styles.systemStatus}>
+            <View style={styles.statusItem}>
+              <View style={[styles.statusIndicator, { backgroundColor: '#10B981' }]} />
+              <Text style={styles.statusText}>API: Operational</Text>
+            </View>
+            <View style={styles.statusItem}>
+              <View style={[styles.statusIndicator, { backgroundColor: '#10B981' }]} />
+              <Text style={styles.statusText}>Database: Connected</Text>
+            </View>
+            <View style={styles.statusItem}>
+              <View style={[styles.statusIndicator, { backgroundColor: '#10B981' }]} />
+              <Text style={styles.statusText}>Storage: Normal</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Bottom Padding */}
+        <View style={styles.bottomPadding} />
       </ScrollView>
-    </SafeAreaView>
+
+      {/* User Management Modal */}
+      <Modal
+        visible={userManagementModal}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setUserManagementModal(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>User Management</Text>
+              <TouchableOpacity onPress={() => setUserManagementModal(false)}>
+                <Ionicons name="close" size={responsiveFontSize(20)} color="#374151" />
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.tabContainer}>
+              <TouchableOpacity 
+                style={[styles.tab, selectedUserType === 'customers' && styles.activeTab]}
+                onPress={() => setSelectedUserType('customers')}
+              >
+                <Text style={[styles.tabText, selectedUserType === 'customers' && styles.activeTabText]}>
+                  Customers ({stats.totalUsers})
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.tab, selectedUserType === 'repairers' && styles.activeTab]}
+                onPress={() => setSelectedUserType('repairers')}
+              >
+                <Text style={[styles.tabText, selectedUserType === 'repairers' && styles.activeTabText]}>
+                  Repairers ({stats.totalRepairers})
+                </Text>
+              </TouchableOpacity>
+            </View>
+            
+            <View style={styles.modalBody}>
+              <Text style={styles.modalMessage}>
+                {selectedUserType === 'customers' 
+                  ? `Manage ${stats.totalUsers} customer accounts`
+                  : `Manage ${stats.totalRepairers} repairer accounts`
+                }
+              </Text>
+              
+              <View style={styles.modalActions}>
+                <TouchableOpacity 
+                  style={[styles.modalButton, styles.secondaryButton]}
+                  onPress={() => setUserManagementModal(false)}
+                >
+                  <Text style={styles.secondaryButtonText}>Close</Text>
+                </TouchableOpacity>
+                <TouchableOpacity 
+                  style={[styles.modalButton, styles.primaryButton]}
+                  onPress={() => {
+                    setUserManagementModal(false);
+                    // navigation.navigate('UserManagement', { userType: selectedUserType });
+                  }}
+                >
+                  <Text style={styles.primaryButtonText}>Manage</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
-  safeArea: {
+  container: {
     flex: 1,
-    backgroundColor: '#1a365d',
+    backgroundColor: '#F7FAFC',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F7FAFC',
+  },
+  loadingText: {
+    marginTop: responsiveHeight(1),
+    fontSize: responsiveFontSize(14),
+    color: '#4A5568',
   },
   header: {
+    backgroundColor: '#1A365D',
+    paddingTop: responsiveHeight(6),
+    paddingBottom: responsiveHeight(1.5),
+    paddingHorizontal: responsiveWidth(4),
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    backgroundColor: '#1a365d',
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+  },
+  headerContent: {
+    flex: 1,
   },
   headerTitle: {
-    fontSize: 20,
+    fontSize: responsiveFontSize(18),
     fontWeight: 'bold',
     color: '#fff',
   },
+  headerSubtitle: {
+    fontSize: responsiveFontSize(11),
+    color: '#CBD5E0',
+    marginTop: responsiveHeight(0.3),
+  },
   logoutButton: {
-    padding: 8,
+    padding: responsiveWidth(2),
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingTop: responsiveHeight(1),
+    paddingBottom: responsiveHeight(2),
+  },
+  section: {
+    marginBottom: responsiveHeight(2),
+    paddingHorizontal: responsiveWidth(4),
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: responsiveHeight(1),
+  },
+  sectionTitle: {
+    fontSize: responsiveFontSize(16),
+    fontWeight: 'bold',
+    color: '#2D3748',
+    marginBottom: responsiveHeight(1.5),
+  },
+  seeAllText: {
+    fontSize: responsiveFontSize(12),
+    color: '#3182CE',
+    fontWeight: '600',
+  },
+  // FIXED: Stats Grid Layout
+  statsContainer: {
+    gap: responsiveHeight(1),
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: responsiveWidth(3),
+  },
+  statCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: responsiveWidth(3.5),
+    borderRadius: responsiveWidth(3),
+    minHeight: responsiveHeight(8),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  statIconContainer: {
+    marginRight: responsiveWidth(2.5),
+  },
+  statContent: {
+    flex: 1,
+  },
+  statValue: {
+    fontSize: responsiveFontSize(18),
+    fontWeight: 'bold',
+    color: '#fff',
+    marginBottom: responsiveHeight(0.5),
+  },
+  statTitle: {
+    fontSize: responsiveFontSize(11),
+    color: 'rgba(255, 255, 255, 0.9)',
+    fontWeight: '600',
+  },
+  // FIXED: Quick Actions Grid Layout
+  quickActionsContainer: {
+    gap: responsiveHeight(1.5),
+  },
+  quickActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: responsiveWidth(3),
+  },
+  quickAction: {
+    flex: 1,
+    alignItems: 'center',
+    padding: responsiveWidth(3.5),
+    backgroundColor: '#fff',
+    borderRadius: responsiveWidth(3),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+    minHeight: responsiveHeight(10),
+    justifyContent: 'center',
+  },
+  quickActionIcon: {
+    width: responsiveWidth(12),
+    height: responsiveWidth(12),
+    borderRadius: responsiveWidth(6),
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: responsiveHeight(1),
+  },
+  quickActionText: {
+    fontSize: responsiveFontSize(12),
+    fontWeight: '600',
+    color: '#4A5568',
+    textAlign: 'center',
+  },
+  activitiesList: {
+    backgroundColor: '#fff',
+    borderRadius: responsiveWidth(3),
+    padding: responsiveWidth(3.5),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  activityItem: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    paddingVertical: responsiveHeight(1.2),
+    borderBottomWidth: 1,
+    borderBottomColor: '#F7FAFC',
+  },
+  activityIcon: {
+    width: responsiveWidth(8),
+    height: responsiveWidth(8),
+    borderRadius: responsiveWidth(4),
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: responsiveWidth(3),
+    marginTop: responsiveHeight(0.3),
+  },
+  activityContent: {
+    flex: 1,
+  },
+  activityTitle: {
+    fontSize: responsiveFontSize(13),
+    fontWeight: '600',
+    color: '#2D3748',
+    marginBottom: responsiveHeight(0.3),
+  },
+  activityDescription: {
+    fontSize: responsiveFontSize(11),
+    color: '#718096',
+    marginBottom: responsiveHeight(0.3),
+  },
+  activityTime: {
+    fontSize: responsiveFontSize(10),
+    color: '#A0AEC0',
+  },
+  emptyState: {
+    alignItems: 'center',
+    paddingVertical: responsiveHeight(3),
+  },
+  emptyStateText: {
+    fontSize: responsiveFontSize(12),
+    color: '#A0AEC0',
+    marginTop: responsiveHeight(0.8),
+  },
+  systemStatus: {
+    backgroundColor: '#fff',
+    borderRadius: responsiveWidth(3),
+    padding: responsiveWidth(3.5),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 3,
+    elevation: 2,
+  },
+  statusItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: responsiveHeight(0.8),
+  },
+  statusIndicator: {
+    width: responsiveWidth(2.5),
+    height: responsiveWidth(2.5),
+    borderRadius: responsiveWidth(1.25),
+    marginRight: responsiveWidth(3),
+  },
+  statusText: {
+    fontSize: responsiveFontSize(12),
+    color: '#4A5568',
+  },
+  bottomPadding: {
+    height: responsiveHeight(2),
+  },
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: responsiveWidth(4),
+  },
+  modalContent: {
+    backgroundColor: '#fff',
+    borderRadius: responsiveWidth(3),
+    width: '100%',
+    maxWidth: responsiveWidth(85),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: responsiveWidth(4),
+    borderBottomWidth: 1,
+    borderBottomColor: '#E2E8F0',
+  },
+  modalTitle: {
+    fontSize: responsiveFontSize(16),
+    fontWeight: 'bold',
+    color: '#2D3748',
   },
   tabContainer: {
     flexDirection: 'row',
-    backgroundColor: '#2d3748',
+    paddingHorizontal: responsiveWidth(4),
+    paddingTop: responsiveWidth(2),
   },
   tab: {
     flex: 1,
-    paddingVertical: 16,
+    paddingVertical: responsiveHeight(1.2),
     alignItems: 'center',
+    borderBottomWidth: 2,
+    borderBottomColor: 'transparent',
   },
   activeTab: {
-    borderBottomWidth: 3,
-    borderBottomColor: '#3182ce',
+    borderBottomColor: '#3182CE',
   },
   tabText: {
-    color: '#cbd5e0',
+    fontSize: responsiveFontSize(12),
+    color: '#718096',
     fontWeight: '600',
   },
   activeTabText: {
-    color: '#fff',
+    color: '#3182CE',
   },
-  content: {
-    flex: 1,
-    backgroundColor: '#f7fafc',
+  modalBody: {
+    padding: responsiveWidth(4),
   },
-  tabContent: {
-    padding: 20,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    marginBottom: 24,
-  },
-  statCard: {
-    width: '48%',
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  statValue: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#2d3748',
-    marginBottom: 4,
-  },
-  statLabel: {
-    fontSize: 12,
-    color: '#718096',
-  },
-  quickStats: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  quickStat: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-  },
-  quickStatInfo: {
-    marginLeft: 12,
-  },
-  quickStatValue: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#2d3748',
-  },
-  quickStatLabel: {
-    fontSize: 14,
-    color: '#64748b',
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#1e293b',
-    marginBottom: 16,
-  },
-  withdrawalCard: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  withdrawalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  repairerName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1e293b',
-  },
-  amount: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#059669',
-  },
-  withdrawalMethod: {
-    fontSize: 14,
-    color: '#64748b',
-    marginBottom: 4,
-  },
-  requestDate: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginBottom: 12,
-  },
-  actionButtons: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  actionButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  approveButton: {
-    backgroundColor: '#10b981',
-  },
-  rejectButton: {
-    backgroundColor: '#ef4444',
-  },
-  actionButtonText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  userCard: {
-    backgroundColor: '#fff',
-    padding: 16,
-    borderRadius: 12,
-    marginBottom: 12,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 2,
-  },
-  userInfo: {
-    flex: 1,
-  },
-  userName: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: '#1e293b',
-  },
-  userEmail: {
-    fontSize: 14,
-    color: '#64748b',
-    marginTop: 2,
-  },
-  userMeta: {
-    fontSize: 12,
-    color: '#94a3b8',
-    marginTop: 4,
-  },
-  userTypeBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  userTypeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  demoNotice: {
-    backgroundColor: '#fef3c7',
-    margin: 20,
-    padding: 16,
-    borderRadius: 8,
-    borderLeftWidth: 4,
-    borderLeftColor: '#d97706',
-  },
-  demoNoticeText: {
-    color: '#92400e',
+  modalMessage: {
+    fontSize: responsiveFontSize(12),
+    color: '#4A5568',
     textAlign: 'center',
-    fontWeight: '500',
+    marginBottom: responsiveHeight(2),
+    lineHeight: responsiveHeight(1.8),
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: responsiveWidth(2.5),
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: responsiveHeight(1.2),
+    borderRadius: responsiveWidth(1.5),
+    alignItems: 'center',
+  },
+  primaryButton: {
+    backgroundColor: '#3182CE',
+  },
+  secondaryButton: {
+    backgroundColor: '#E2E8F0',
+  },
+  primaryButtonText: {
+    color: '#fff',
+    fontSize: responsiveFontSize(12),
+    fontWeight: '600',
+  },
+  secondaryButtonText: {
+    color: '#4A5568',
+    fontSize: responsiveFontSize(12),
+    fontWeight: '600',
   },
 });
 

@@ -16,16 +16,17 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { StorageService, StorageKeys } from '../../utils/userStorage';
+import { StorageService, StorageKeys, getCurrentUserType, saveUserData, logoutUserSession, getUserDataByType } from '../../utils/userStorage';
+
 const { width, height } = Dimensions.get('window');
 
 const Settings = ({ navigation }) => {
   const [userData, setUserData] = useState({
-    name: 'Kharyll Joyce',
-    email: 'kharyll@example.com',
-    phone: '+63 912 345 6789',
+    name: 'User',
+    email: '',
+    phone: '',
     userType: 'customer',
-    address: '123 Main Street, Dangcagan, Bukidnon'
+    address: ''
   });
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [darkModeEnabled, setDarkModeEnabled] = useState(false);
@@ -44,10 +45,44 @@ const Settings = ({ navigation }) => {
   const loadUserData = async () => {
     try {
       setLoading(true);
-      const storedUser = await AsyncStorage.getItem('userData');
-      if (storedUser) {
-        const user = JSON.parse(storedUser);
-        setUserData(prev => ({ ...prev, ...user }));
+      
+      // Get current user type first
+      const userType = await getCurrentUserType();
+      console.log('🔍 Current user type in Settings:', userType);
+      
+      if (userType) {
+        // Load user data based on their actual type
+        const userDataFromStorage = await getUserDataByType(userType);
+        console.log('📱 Loaded user data in Settings:', userDataFromStorage);
+        
+        if (userDataFromStorage) {
+          setUserData({
+            name: userDataFromStorage.name || 'User',
+            email: userDataFromStorage.email || '',
+            phone: userDataFromStorage.phone || '',
+            userType: userType,
+            address: userDataFromStorage.address || '',
+            // Include repairer-specific fields if available
+            expertise: userDataFromStorage.expertise || [],
+            balance: userDataFromStorage.balance || '₱0.00',
+            completedJobs: userDataFromStorage.completedJobs || 0,
+            rating: userDataFromStorage.rating || '0.0'
+          });
+        } else {
+          // Fallback to general userData storage
+          const storedUser = await AsyncStorage.getItem('userData');
+          if (storedUser) {
+            const user = JSON.parse(storedUser);
+            setUserData(prev => ({ ...prev, ...user, userType }));
+          }
+        }
+      } else {
+        // Fallback if no user type found
+        const storedUser = await AsyncStorage.getItem('userData');
+        if (storedUser) {
+          const user = JSON.parse(storedUser);
+          setUserData(prev => ({ ...prev, ...user }));
+        }
       }
     } catch (error) {
       console.error('Error loading user data:', error);
@@ -90,147 +125,13 @@ const Settings = ({ navigation }) => {
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
-  const menuItems = [
-    { 
-      id: '1', 
-      name: 'Personal Information', 
-      icon: 'person-outline',
-      description: 'Manage your personal details',
-      type: 'navigation'
-    },
-    { 
-      id: '2', 
-      name: 'My Addresses', 
-      icon: 'location-outline',
-      description: 'Update your service locations',
-      type: 'navigation'
-    },
-    { 
-      id: '3', 
-      name: 'Transaction History', 
-      icon: 'receipt-outline',
-      description: 'View your payment history',
-      type: 'navigation'
-    },
-    { 
-      id: '4', 
-      name: 'Subscription', 
-      icon: 'diamond-outline',
-      description: 'Manage your subscription plan',
-      type: 'navigation',
-      badge: 'Premium'
-    },
-    { 
-      id: '5', 
-      name: 'Notifications', 
-      icon: 'notifications-outline',
-      description: 'Control your notification settings',
-      type: 'toggle',
-      value: notificationsEnabled,
-      onToggle: setNotificationsEnabled
-    },
-    { 
-      id: '6', 
-      name: 'Dark Mode', 
-      icon: 'moon-outline',
-      description: 'Switch between light and dark theme',
-      type: 'toggle',
-      value: darkModeEnabled,
-      onToggle: setDarkModeEnabled
-    },
-    { 
-      id: '7', 
-      name: 'Language', 
-      icon: 'language-outline',
-      description: 'Change app language',
-      type: 'navigation',
-      value: selectedLanguage
-    },
-    { 
-      id: '8', 
-      name: 'Terms and Conditions', 
-      icon: 'document-text-outline',
-      description: 'Read our terms of service',
-      type: 'navigation'
-    },
-    { 
-      id: '9', 
-      name: 'Privacy Policy', 
-      icon: 'shield-checkmark-outline',
-      description: 'Learn about data privacy',
-      type: 'navigation'
-    },
-    { 
-      id: '10', 
-      name: 'Help & Support', 
-      icon: 'help-circle-outline',
-      description: 'Get help and contact support',
-      type: 'navigation'
-    },
-    { 
-      id: '11', 
-      name: 'About', 
-      icon: 'information-circle-outline',
-      description: 'About FixMate app',
-      type: 'navigation'
-    },
-  ];
-
-  const languages = [
-    { code: 'en', name: 'English' },
-    { code: 'tl', name: 'Filipino' },
-    { code: 'es', name: 'Spanish' },
-    { code: 'zh', name: 'Chinese' },
-  ];
-
-  const handleLogout = () => {
-  Alert.alert(
-    'Logout',
-    'Are you sure you want to logout?',
-    [
-      { text: 'Cancel', style: 'cancel' },
-      { 
-        text: 'Logout', 
-        style: 'destructive',
-        onPress: performLogout // Calls the function below
-      }
-    ]
-  );
-};
-
-const performLogout = async () => {
-  try {
-    setLoading(true);
-
-    // CRITICAL FIX:
-    // We only remove the 'IS_LOGGED_IN' key.
-    // This keeps 'USER_DATA' (your name/email) safe in storage.
-    await StorageService.removeItem(StorageKeys.IS_LOGGED_IN);
-    
-    // Optional: Add a tiny delay so the loading spinner is visible for a moment
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    // Reset navigation stack so user can't swipe back to the app
-    navigation.reset({
-      index: 0,
-      routes: [{ name: 'Welcome' }], // Or change to 'Login' if you prefer
-    });
-    
-    // Note: I removed the success Alert here. 
-    // Seeing the Welcome screen is enough confirmation for the user.
-
-  } catch (error) {
-    console.error('Error during logout:', error);
-    Alert.alert('Error', 'Failed to logout. Please try again.');
-  } finally {
-    setLoading(false);
-  }
-  };
-
   const handleSwitchAccount = () => {
+    const currentType = userData?.userType || 'customer';
+    const targetType = currentType === 'customer' ? 'repairer' : 'customer';
+    
     Alert.alert(
       'Switch Account Type',
-      'Do you want to switch to Repair Person account?',
+      `Do you want to switch to ${targetType === 'repairer' ? 'Repair Person' : 'Customer'} account?`,
       [
         { text: 'Cancel', style: 'cancel' },
         { 
@@ -238,15 +139,31 @@ const performLogout = async () => {
           onPress: async () => {
             try {
               setLoading(true);
-              const updatedUser = { ...userData, userType: 'repairer' };
+              
+              // Update user type in storage
+              await AsyncStorage.setItem('currentUserType', targetType);
+              
+              // Update user data with new type
+              const updatedUser = { ...userData, userType: targetType };
               setUserData(updatedUser);
+              
+              // Also update in general userData storage for compatibility
               await AsyncStorage.setItem('userData', JSON.stringify(updatedUser));
               
-              // Navigate to repairer app
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'RepairerApp' }],
-              });
+              console.log(`🔄 Switched to ${targetType} account`);
+              
+              // Navigate to the appropriate app stack
+              if (targetType === 'repairer') {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: 'RepairerApp' }],
+                });
+              } else {
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: 'CustomerApp' }],
+                });
+              }
             } catch (error) {
               console.error('Error switching account:', error);
               Alert.alert('Error', 'Failed to switch account. Please try again.');
@@ -259,6 +176,149 @@ const performLogout = async () => {
     );
   };
 
+  // Enhanced menu items that adapt to user type
+  const getMenuItems = () => {
+    const baseItems = [
+      { 
+        id: '1', 
+        name: 'Personal Information', 
+        icon: 'person-outline',
+        description: 'Manage your personal details',
+        type: 'navigation'
+      },
+      { 
+        id: '2', 
+        name: 'My Addresses', 
+        icon: 'location-outline',
+        description: 'Update your service locations',
+        type: 'navigation'
+      },
+      { 
+        id: '3', 
+        name: 'Transaction History', 
+        icon: 'receipt-outline',
+        description: userData?.userType === 'repairer' ? 'View your earnings history' : 'View your payment history',
+        type: 'navigation'
+      },
+      { 
+        id: '4', 
+        name: 'Notifications', 
+        icon: 'notifications-outline',
+        description: 'Control your notification settings',
+        type: 'toggle',
+        value: notificationsEnabled,
+        onToggle: setNotificationsEnabled
+      },
+      { 
+        id: '5', 
+        name: 'Dark Mode', 
+        icon: 'moon-outline',
+        description: 'Switch between light and dark theme',
+        type: 'toggle',
+        value: darkModeEnabled,
+        onToggle: setDarkModeEnabled
+      },
+      { 
+        id: '6', 
+        name: 'Language', 
+        icon: 'language-outline',
+        description: 'Change app language',
+        type: 'navigation',
+        value: selectedLanguage
+      },
+      { 
+        id: '7', 
+        name: 'Terms and Conditions', 
+        icon: 'document-text-outline',
+        description: 'Read our terms of service',
+        type: 'navigation'
+      },
+      { 
+        id: '8', 
+        name: 'Privacy Policy', 
+        icon: 'shield-checkmark-outline',
+        description: 'Learn about data privacy',
+        type: 'navigation'
+      },
+      { 
+        id: '9', 
+        name: 'Help & Support', 
+        icon: 'help-circle-outline',
+        description: 'Get help and contact support',
+        type: 'navigation'
+      },
+      { 
+        id: '10', 
+        name: 'About', 
+        icon: 'information-circle-outline',
+        description: 'About FixMate app',
+        type: 'navigation'
+      },
+    ];
+
+    // Add repairer-specific items if user is a repairer
+    if (userData?.userType === 'repairer') {
+      baseItems.splice(3, 0, { 
+        id: 'repairer-stats', 
+        name: 'Repairer Stats', 
+        icon: 'stats-chart-outline',
+        description: 'View your repair statistics',
+        type: 'navigation'
+      });
+    }
+
+    return baseItems;
+  };
+
+  const languages = [
+    { code: 'en', name: 'English' },
+    { code: 'tl', name: 'Filipino' },
+    { code: 'es', name: 'Spanish' },
+    { code: 'zh', name: 'Chinese' },
+  ];
+
+  const handleLogout = () => {
+    Alert.alert(
+      'Logout',
+      'Are you sure you want to logout?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { 
+          text: 'Logout', 
+          style: 'destructive',
+          onPress: performLogout
+        }
+      ]
+    );
+  };
+
+  const performLogout = async () => {
+    try {
+      setLoading(true);
+
+      // Use the proper logout function that preserves user data
+      const success = await logoutUserSession();
+      
+      if (!success) {
+        throw new Error('Logout failed');
+      }
+      
+      await new Promise(resolve => setTimeout(resolve, 500));
+
+      console.log('🚪 Navigating to Welcome screen after logout');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Welcome' }],
+      });
+      
+    } catch (error) {
+      console.error('Error during logout:', error);
+      Alert.alert('Error', 'Failed to logout. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleEditField = (field, value) => {
     setEditingField(field);
     setEditValue(value);
@@ -269,7 +329,15 @@ const performLogout = async () => {
     try {
       const updatedUser = { ...userData, [editingField]: editValue };
       setUserData(updatedUser);
+      
+      // Save to both storage locations for compatibility
       await AsyncStorage.setItem('userData', JSON.stringify(updatedUser));
+      
+      // Also save to type-specific storage
+      if (userData.userType) {
+        await saveUserData(userData.userType, updatedUser);
+      }
+      
       setEditModalVisible(false);
       Alert.alert('Success', 'Profile updated successfully!');
     } catch (error) {
@@ -289,8 +357,10 @@ const performLogout = async () => {
       case 'Transaction History':
         navigation.navigate('TransactionHistory');
         break;
-      case 'Subscription':
-        navigation.navigate('Subscription');
+      case 'Repairer Stats':
+        if (userData?.userType === 'repairer') {
+          navigation.navigate('RepairerStats');
+        }
         break;
       case 'Language':
         setLanguageModalVisible(true);
@@ -348,11 +418,6 @@ const performLogout = async () => {
       </View>
       
       <View style={styles.menuItemRight}>
-        {item.badge && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{item.badge}</Text>
-          </View>
-        )}
         {item.value && item.type !== 'toggle' && (
           <Text style={styles.menuValue}>{item.value}</Text>
         )}
@@ -471,6 +536,26 @@ const performLogout = async () => {
         </View>
         <Text style={styles.profileName}>{userData?.name || 'User'}</Text>
         <Text style={styles.profileEmail}>{userData?.email || 'No email set'}</Text>
+        <Text style={styles.userTypeBadge}>
+          {userData?.userType === 'repairer' ? '🔧 Repair Professional' : '👤 Customer'}
+        </Text>
+        
+        {/* Show repairer stats if available */}
+        {userData?.userType === 'repairer' && (
+          <View style={styles.repairerStats}>
+            <Text style={styles.repairerStat}>
+              Balance: {userData.balance || '₱0.00'}
+            </Text>
+            <Text style={styles.repairerStat}>
+              Completed Jobs: {userData.completedJobs || 0}
+            </Text>
+            {userData.rating && (
+              <Text style={styles.repairerStat}>
+                Rating: ⭐ {userData.rating}
+              </Text>
+            )}
+          </View>
+        )}
         
         <View style={styles.profileActions}>
           <TouchableOpacity 
@@ -480,18 +565,12 @@ const performLogout = async () => {
             <Ionicons name="pencil" size={16} color="#007AFF" />
             <Text style={styles.editButtonText}>Edit Profile</Text>
           </TouchableOpacity>
-          
-          <TouchableOpacity style={styles.switchAccountButton} onPress={handleSwitchAccount}>
-            <Text style={styles.switchAccountText}>
-              Switch to {userData?.userType === 'customer' ? 'Repairer' : 'Customer'}
-            </Text>
-          </TouchableOpacity>
         </View>
       </View>
 
       {/* Menu Items */}
       <FlatList
-        data={menuItems}
+        data={getMenuItems()}
         keyExtractor={item => item.id}
         renderItem={renderMenuItem}
         style={styles.menuList}
@@ -576,15 +655,34 @@ const styles = StyleSheet.create({
   profileName: {
     fontSize: width * 0.06,
     fontWeight: 'bold',
-    color: '#333',
+    color: '#fff',
     marginBottom: height * 0.005,
     textAlign: 'center',
   },
   profileEmail: {
     fontSize: width * 0.04,
-    color: '#666',
-    marginBottom: height * 0.02,
+    color: '#e6f0fa',
+    marginBottom: height * 0.01,
     textAlign: 'center',
+  },
+  userTypeBadge: {
+    fontSize: width * 0.035,
+    color: '#FFBD59',
+    fontWeight: '600',
+    marginBottom: height * 0.01,
+    backgroundColor: 'rgba(255, 255, 255, 0.2)',
+    paddingHorizontal: 12,
+    paddingVertical: 4,
+    borderRadius: 12,
+  },
+  repairerStats: {
+    alignItems: 'center',
+    marginBottom: height * 0.01,
+  },
+  repairerStat: {
+    fontSize: width * 0.033,
+    color: '#e6f0fa',
+    marginBottom: 2,
   },
   profileActions: {
     flexDirection: 'row',
@@ -653,13 +751,13 @@ const styles = StyleSheet.create({
   },
   menuText: {
     fontSize: width * 0.042,
-    color: '#333',
+    color: '#fff',
     fontWeight: '500',
     marginBottom: 2,
   },
   menuDescription: {
     fontSize: width * 0.033,
-    color: '#666',
+    color: '#e6f0fa',
   },
   menuItemRight: {
     flexDirection: 'row',
@@ -668,19 +766,8 @@ const styles = StyleSheet.create({
   },
   menuValue: {
     fontSize: width * 0.035,
-    color: '#666',
+    color: '#e6f0fa',
     marginRight: 5,
-  },
-  badge: {
-    backgroundColor: '#FFD700',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
-  },
-  badgeText: {
-    fontSize: width * 0.03,
-    color: '#333',
-    fontWeight: 'bold',
   },
   logoutSection: {
     padding: width * 0.06,
@@ -710,7 +797,7 @@ const styles = StyleSheet.create({
   },
   versionText: {
     fontSize: width * 0.035,
-    color: '#999',
+    color: '#e6f0fa',
     textAlign: 'center',
   },
   // Modal Styles

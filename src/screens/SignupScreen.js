@@ -18,34 +18,29 @@ import {
   TouchableWithoutFeedback,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-
-// FIX 2: Make sure your utils/userStorage.js has "export const saveUserData = ..." 
-// If this import still fails, check that file path and export method.
-import { saveUserData } from '../utils/userStorage'; 
+import { saveUserData } from '../utils/userStorage';
 
 const { width } = Dimensions.get('window');
 const MAX_CONTENT_WIDTH = 450;
 
-// --- FIX 1: CustomInput Moved OUTSIDE the main component ---
-// We pass 'onChangeText' as a prop now instead of accessing handleInputChange directly
+// USE THE SEXACT SAME CustomInput AS YOUR LOGIN SCREEN
 const CustomInput = ({ 
   placeholder, 
   value, 
-  onChangeText, // Changed from 'field' logic to direct callback
+  onChangeText, 
   secure, 
   showPass, 
   togglePass, 
-  keyboard = 'default',
-  isEmail = false 
+  keyboard = 'default' 
 }) => (
   <View style={styles.inputWrapper}>
     <TextInput
       style={styles.input}
       placeholder={placeholder}
       value={value}
-      onChangeText={onChangeText} // Uses the prop
+      onChangeText={onChangeText}
       keyboardType={keyboard}
-      autoCapitalize={isEmail ? 'none' : 'sentences'}
+      autoCapitalize={keyboard === 'email-address' ? 'none' : 'sentences'}
       secureTextEntry={secure && !showPass}
       placeholderTextColor="#999"
     />
@@ -58,7 +53,6 @@ const CustomInput = ({
 );
 
 const SignupScreen = ({ navigation, route }) => {
-  // Get userType from navigation params with default value
   const initialUserType = route.params?.userType || 'customer';
   
   const [formData, setFormData] = useState({
@@ -67,35 +61,78 @@ const SignupScreen = ({ navigation, route }) => {
     phone: '',
     password: '',
     confirmPassword: '',
-    userType: initialUserType, // Set from navigation params
+    userType: initialUserType,
     expertise: [],
   });
 
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [errors, setErrors] = useState({});
   
-  // Animation ref
   const slideAnim = useRef(new Animated.Value(initialUserType === 'repairer' ? 1 : 0)).current;
+
+  const validateForm = () => {
+    const newErrors = {};
+    const { fullName, email, password, confirmPassword, userType, expertise } = formData;
+
+    if (!fullName.trim()) {
+      newErrors.fullName = 'Full name is required';
+    } else if (fullName.trim().length < 2) {
+      newErrors.fullName = 'Name must be at least 2 characters';
+    }
+
+    if (!email.trim()) {
+      newErrors.email = 'Email is required';
+    } else if (!/\S+@\S+\.\S+/.test(email)) {
+      newErrors.email = 'Email is invalid';
+    }
+
+    if (!password) {
+      newErrors.password = 'Password is required';
+    } else if (password.length < 6) {
+      newErrors.password = 'Password must be at least 6 characters';
+    }
+
+    if (!confirmPassword) {
+      newErrors.confirmPassword = 'Please confirm your password';
+    } else if (password !== confirmPassword) {
+      newErrors.confirmPassword = 'Passwords do not match';
+    }
+
+    if (userType === 'repairer' && expertise.length === 0) {
+      newErrors.expertise = 'Please select at least one area of expertise';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
 
   const toggleUserType = () => {
     const newType = formData.userType === 'customer' ? 'repairer' : 'customer';
     
-    // 1. Update State
-    setFormData(prev => ({ ...prev, userType: newType }));
+    setFormData(prev => ({ 
+      ...prev, 
+      userType: newType,
+      expertise: newType === 'customer' ? [] : prev.expertise 
+    }));
     
-    // 2. Trigger Animation
     Animated.spring(slideAnim, {
       toValue: newType === 'repairer' ? 1 : 0,
       useNativeDriver: true,
       friction: 8,
       tension: 40
     }).start();
+
+    setErrors({});
   };
 
   const handleInputChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+    if (errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: '' }));
+    }
   };
 
   const handleExpertiseSelect = (item) => {
@@ -105,52 +142,42 @@ const SignupScreen = ({ navigation, route }) => {
         : [...prev.expertise, item];
       return { ...prev, expertise: selected };
     });
+    if (errors.expertise) {
+      setErrors(prev => ({ ...prev, expertise: '' }));
+    }
   };
 
   const handleSignup = async () => {
-    const { fullName, email, password, confirmPassword, userType, expertise, phone } = formData;
+    setErrors({});
 
-    // Validation
-    if (!fullName.trim() || !email.trim() || !password) {
-      return Alert.alert('Missing Info', 'Please fill in all required fields.');
+    if (!validateForm()) {
+      return;
     }
-    if (password.length < 6) {
-      return Alert.alert('Weak Password', 'Password must be at least 6 characters.');
-    }
-    if (password !== confirmPassword) {
-      return Alert.alert('Mismatch', 'Passwords do not match.');
-    }
+
     if (!agreedToTerms) {
-      return Alert.alert('Terms Required', 'Please agree to the terms and conditions.');
-    }
-    if (userType === 'repairer' && expertise.length === 0) {
-      return Alert.alert('Expertise Required', 'Please select at least one area of expertise.');
+      Alert.alert('Terms Required', 'Please agree to the terms and conditions.');
+      return;
     }
 
     setLoading(true);
+    
     try {
-      // Simulate API call
       await new Promise(resolve => setTimeout(resolve, 1500));
 
       const userData = {
-        name: fullName,
-        email: email.toLowerCase(),
-        phone: phone || '',
-        userType: userType,
-        expertise: userType === 'repairer' ? expertise : [],
+        id: `user_${Date.now()}`,
+        name: formData.fullName.trim(),
+        email: formData.email.toLowerCase().trim(),
+        phone: formData.phone || '',
+        password: formData.password, // MAKE SURE TO SAVE THE PASSWORD
+        userType: formData.userType,
+        expertise: formData.userType === 'repairer' ? formData.expertise : [],
         createdAt: new Date().toISOString(),
+        isLoggedIn: true,
       };
       
-      console.log('Saving user data:', userData);
+      console.log('Creating user account:', userData);
       
-      // SAFEGUARD: Check if function exists before calling to prevent crash
-      if (typeof saveUserData !== 'function') {
-         console.error('saveUserData is not defined. Check imports.');
-         Alert.alert('Dev Error', 'saveUserData function is missing.');
-         setLoading(false);
-         return;
-      }
-
       const saved = await saveUserData(userData);
       
       if (saved) {
@@ -158,27 +185,33 @@ const SignupScreen = ({ navigation, route }) => {
           {
             text: 'Get Started',
             onPress: () => {
-              const routeName = userType === 'customer' ? 'CustomerApp' : 'RepairerApp';
-              // Ensure routes exist in your navigator
-              if(navigation) {
-                  navigation.reset({
-                    index: 0,
-                    routes: [{ name: routeName }],
-                  });
-              }
+              const routeName = formData.userType === 'customer' ? 'CustomerApp' : 'RepairerApp';
+              navigation.reset({
+                index: 0,
+                routes: [{ name: routeName }],
+              });
             },
           },
         ]);
       } else {
-        throw new Error('Storage failed');
+        throw new Error('Failed to save user data');
       }
     } catch (error) {
       console.error('Signup error:', error);
-      Alert.alert('Signup Failed', 'We could not create your account. Please try again.');
+      Alert.alert(
+        'Signup Failed', 
+        'We could not create your account. Please try again.',
+        [{ text: 'OK' }]
+      );
     } finally {
       setLoading(false);
     }
   };
+
+  const expertiseOptions = [
+    'Appliances', 'Electronics', 'Structural', 
+    'Vehicles'
+  ];
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -193,7 +226,7 @@ const SignupScreen = ({ navigation, route }) => {
             <View style={styles.topBar}>
               <TouchableOpacity 
                 style={styles.backButton}
-                onPress={() => navigation.navigate('Welcome')}
+                onPress={() => navigation.goBack()}
               >
                 <Ionicons name="chevron-back" size={24} color="#051766" />
                 <Text style={styles.backText}>Back</Text>
@@ -229,21 +262,21 @@ const SignupScreen = ({ navigation, route }) => {
               <View style={styles.cardContainer}>
                 <View style={styles.card}>
                   
-                  {/* Form Fields */}
-                  {/* We now pass an arrow function to onChangeText */}
+                  {/* Form Fields - USING THE SAME WORKING APPROACH AS LOGIN */}
                   <CustomInput 
                     placeholder="Full Name" 
                     value={formData.fullName} 
                     onChangeText={(text) => handleInputChange('fullName', text)}
                   />
+                  {errors.fullName && <Text style={styles.errorText}>{errors.fullName}</Text>}
                   
                   <CustomInput 
                     placeholder="Email Address" 
                     value={formData.email} 
                     onChangeText={(text) => handleInputChange('email', text)}
                     keyboard="email-address" 
-                    isEmail={true}
                   />
+                  {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
                   
                   <CustomInput 
                     placeholder="Phone Number (Optional)" 
@@ -252,6 +285,7 @@ const SignupScreen = ({ navigation, route }) => {
                     keyboard="phone-pad" 
                   />
                   
+                  {/* Password Field - SAME AS LOGIN */}
                   <CustomInput 
                     placeholder="Password (min 6 chars)" 
                     value={formData.password} 
@@ -260,25 +294,25 @@ const SignupScreen = ({ navigation, route }) => {
                     showPass={showPassword} 
                     togglePass={() => setShowPassword(!showPassword)} 
                   />
+                  {errors.password && <Text style={styles.errorText}>{errors.password}</Text>}
                   
+                  {/* Confirm Password Field - SAME AS LOGIN */}
                   <CustomInput 
                     placeholder="Confirm Password" 
                     value={formData.confirmPassword} 
                     onChangeText={(text) => handleInputChange('confirmPassword', text)}
                     secure 
-                    showPass={showConfirm} 
-                    togglePass={() => setShowConfirm(!showConfirm)} 
+                    showPass={showConfirmPassword} 
+                    togglePass={() => setShowConfirmPassword(!showConfirmPassword)} 
                   />
+                  {errors.confirmPassword && <Text style={styles.errorText}>{errors.confirmPassword}</Text>}
 
                   {/* Repairer Specific Section */}
                   {formData.userType === 'repairer' && (
                     <View style={styles.repairerSection}>
                       <Text style={styles.sectionTitle}>Select Your Expertise</Text>
                       <View style={styles.expertiseGrid}>
-                        {[
-                          'Appliances', 'Electronics', 'Structural', 
-                          'Vehicles', 'Plumbing', 'Electrical'
-                        ].map((item) => {
+                        {expertiseOptions.map((item) => {
                           const isSelected = formData.expertise.includes(item);
                           return (
                             <TouchableOpacity
@@ -294,6 +328,7 @@ const SignupScreen = ({ navigation, route }) => {
                           );
                         })}
                       </View>
+                      {errors.expertise && <Text style={styles.errorText}>{errors.expertise}</Text>}
                     </View>
                   )}
 
@@ -374,8 +409,6 @@ const styles = StyleSheet.create({
     paddingBottom: 40,
     alignItems: 'center',
   },
-  
-  // --- Top Navigation ---
   topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -413,8 +446,6 @@ const styles = StyleSheet.create({
     width: 50,
     height: 50,
   },
-
-  // --- Header Section ---
   header: {
     alignItems: 'center',
     marginVertical: 20,
@@ -435,8 +466,6 @@ const styles = StyleSheet.create({
     marginTop: 8,
     textAlign: 'center',
   },
-
-  // --- Card & Form ---
   cardContainer: {
     width: '100%',
     alignItems: 'center',
@@ -473,8 +502,12 @@ const styles = StyleSheet.create({
   inputIcon: {
     padding: 14,
   },
-
-  // --- Repairer Specific ---
+  errorText: {
+    color: '#ff3b30',
+    fontSize: 12,
+    marginBottom: 12,
+    marginLeft: 4,
+  },
   repairerSection: {
     marginTop: 10,
     marginBottom: 20,
@@ -515,8 +548,6 @@ const styles = StyleSheet.create({
   expertiseTextActive: {
     color: '#fff',
   },
-
-  // --- Terms ---
   termsContainer: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -534,8 +565,6 @@ const styles = StyleSheet.create({
     color: '#3477ce',
     fontWeight: '600',
   },
-
-  // --- Buttons ---
   signupButton: {
     backgroundColor: '#3477ce',
     paddingVertical: 16,
@@ -557,8 +586,6 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     letterSpacing: 0.5,
   },
-
-  // --- Toggles & Links ---
   switchContainer: {
     marginTop: 24,
     alignItems: 'center',

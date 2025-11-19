@@ -37,6 +37,13 @@ const AdminLoginScreen = ({ navigation }) => {
       return;
     }
 
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert('Invalid Email', 'Please enter a valid email address.');
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -44,22 +51,41 @@ const AdminLoginScreen = ({ navigation }) => {
       
       if (!adminData) {
         Alert.alert('Error', 'Admin account not configured.');
+        setLoading(false);
         return;
       }
 
-      if (adminData.email === email && adminData.password === password) {
-        await loginUserSession();
+      // Validate admin data structure
+      if (!adminData.email || !adminData.password) {
+        Alert.alert('Error', 'Admin account configuration is incomplete.');
+        setLoading(false);
+        return;
+      }
+
+      console.log('🔐 Admin login attempt:', { 
+        enteredEmail: email, 
+        storedEmail: adminData.email,
+        enteredPassword: password,
+        storedPassword: adminData.password 
+      });
+
+      // Case-insensitive email comparison
+      if (adminData.email.toLowerCase() === email.toLowerCase() && adminData.password === password) {
+        // Use a modified loginUserSession specifically for admin
+        await loginUserSession('admin');
+        
+        console.log('✅ Admin login successful, navigating to dashboard...');
         
         navigation.reset({
           index: 0,
           routes: [{ name: 'AdminDashboard' }],
         });
       } else {
-        Alert.alert('Login Failed', 'Invalid admin credentials.');
+        Alert.alert('Login Failed', 'Invalid admin credentials. Please check your email and password.');
       }
     } catch (error) {
       console.error('Admin login error:', error);
-      Alert.alert('Error', 'Something went wrong.');
+      Alert.alert('Login Error', 'Something went wrong during login. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -74,7 +100,7 @@ const AdminLoginScreen = ({ navigation }) => {
         <ScrollView contentContainerStyle={styles.scrollContent}>
           <View style={styles.header}>
             <Image
-              source={require('../../assets/logo.png')}
+              source={require('../../assets/logo.jpg')}
               style={styles.logo}
               resizeMode="contain"
             />
@@ -94,6 +120,7 @@ const AdminLoginScreen = ({ navigation }) => {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 placeholderTextColor="#999"
+                autoComplete="email"
               />
               <Ionicons name="person" size={20} color="#666" style={styles.inputIcon} />
             </View>
@@ -106,6 +133,7 @@ const AdminLoginScreen = ({ navigation }) => {
                 onChangeText={(text) => handleInputChange('password', text)}
                 secureTextEntry={!showPassword}
                 placeholderTextColor="#999"
+                autoComplete="password"
               />
               <TouchableOpacity 
                 style={styles.inputIcon}
@@ -167,6 +195,7 @@ const styles = StyleSheet.create({
     width: 100,
     height: 100,
     marginBottom: 20,
+    borderRadius: 10,
   },
   title: {
     fontSize: 32,
